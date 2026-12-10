@@ -122,7 +122,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '27';
+const ASSET_VERSION = '28';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -972,36 +972,40 @@ function drawBackgroundCover(img, currentTime = 0) {
         ctx.restore();
     }
 
-    // 2. Мерцающий телевизор и тёплый свет в окнах оригинальной панельки
+    // 2. Мерцающий телевизор и тёплый свет в окнах оригинальной панельки (точные стёкла рам)
     const tvPulse = 0.28 + 0.26 * Math.sin(t * 7.5) * Math.cos(t * 3.1);
     ctx.fillStyle = 'rgba(130, 200, 255, ' + Math.max(0.08, tvPulse).toFixed(2) + ')';
-    ctx.fillRect(282, 240, 14, 14);
-    ctx.fillRect(206, 290, 12, 13);
+    ctx.fillRect(280, 272, 9, 10);
+    ctx.fillRect(218, 271, 9, 10);
 
     if (Math.sin(t * 0.65) > 0.15) {
         ctx.fillStyle = 'rgba(246, 198, 96, 0.55)';
-        ctx.fillRect(181, 250, 13, 13);
+        ctx.fillRect(187, 271, 9, 10);
     }
     if (Math.cos(t * 0.45) > 0.1) {
         ctx.fillStyle = 'rgba(246, 198, 96, 0.52)';
-        ctx.fillRect(379, 267, 13, 13);
+        ctx.fillRect(368, 271, 9, 10);
+    }
+    if (Math.sin(t * 0.35 + 1.4) > 0.2) {
+        ctx.fillStyle = 'rgba(246, 198, 96, 0.48)';
+        ctx.fillRect(187, 302, 9, 10);
     }
 
     // 3. Падающие с берёз листья
     for (let i = 0; i < 6; i++) {
         const lt = (t * 0.18 + i * 0.19) % 1;
-        const baseTreeX = (i % 2 === 0) ? 296 : 398;
-        const lx = baseTreeX + Math.sin(lt * 7 + i * 1.7) * 18;
+        const baseTreeX = (i % 2 === 0) ? 288 : 412;
+        const lx = baseTreeX + Math.sin(lt * 7 + i * 1.7) * 16;
         const ly = 325 + lt * 105;
         ctx.fillStyle = (i % 2 === 0) ? 'rgba(128, 144, 68, 0.85)' : 'rgba(176, 162, 76, 0.85)';
         ctx.fillRect(Math.round(lx), Math.round(ly), 3, 3);
     }
 
-    // 4. Лёгкие блики ветра на лужах (слева y~762 и справа y~922)
-    const glint = Math.sin(t * 2.2) * 10;
+    // 4. Лёгкие блики ветра на лужах (слева y~760 и справа y~922)
+    const glint = Math.sin(t * 2.2) * 6;
     ctx.fillStyle = 'rgba(180, 200, 214, 0.42)';
-    ctx.fillRect(Math.round(100 + glint), 762, 16, 2);
-    ctx.fillRect(Math.round(522 - glint), 922, 18, 2);
+    ctx.fillRect(Math.round(103 + glint), 760, 14, 2);
+    ctx.fillRect(Math.round(522 - glint), 922, 16, 2);
 
     ctx.restore();
 }
