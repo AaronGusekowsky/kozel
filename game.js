@@ -109,7 +109,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '21';
+const ASSET_VERSION = '22';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -259,17 +259,21 @@ function updateScreenMetrics() {
     canvas.height = window.innerHeight;
     ctx.imageSmoothingEnabled = false;
 
-    const topHudReserve = 136;
+    const isCompact = canvas.height <= 520;
+    const kozelTop = isCompact ? 86 : 104;
+    const kozelHeight = isCompact ? 38 : 50;
+    const topHudReserve = kozelTop + kozelHeight + 10;
+
     groundLevel = Math.min(
         canvas.height - 135,
         Math.max(canvas.height * 0.68, canvas.height - 190)
     );
-    ceilingLevel = Math.min(115, Math.max(70, topHudReserve - 22));
+    ceilingLevel = kozelTop + kozelHeight + 6;
 
     const goalAspect = (assets.goals.ready && assets.goals.img.naturalHeight)
         ? assets.goals.img.naturalWidth / assets.goals.img.naturalHeight
         : (480 / 297);
-    const availableHeight = Math.max(90, groundLevel - topHudReserve - 20);
+    const availableHeight = Math.max(84, groundLevel - topHudReserve - 16);
     const maxGoalHeight = Math.min(185, availableHeight * 0.72);
 
     let goalWidth = Math.max(190, Math.min(canvas.width * 0.68, 320));
@@ -279,7 +283,7 @@ function updateScreenMetrics() {
         goalWidth = goalHeight * goalAspect;
     }
 
-    const goalY = topHudReserve + Math.max(6, (availableHeight - goalHeight) * 0.22);
+    const goalY = topHudReserve + Math.max(4, (availableHeight - goalHeight) * 0.18);
     goalBounds = {
         x: (canvas.width - goalWidth) / 2,
         y: goalY,
@@ -288,8 +292,8 @@ function updateScreenMetrics() {
         bottomY: goalY + goalHeight
     };
 
-    // Крупное табло КОЗЁЛ над воротами и подсказка под воротами поверх поля
-    uiKozelWrapper.style.top = Math.max(70, Math.round(goalBounds.y - 48)) + 'px';
+    // Крупное табло КОЗЁЛ высоко сверху и подсказка под воротами поверх поля
+    uiKozelWrapper.style.top = kozelTop + 'px';
     const msgTop = Math.min(Math.round(groundLevel - 46), Math.round(goalBounds.bottomY + 10));
     uiMessage.style.top = msgTop + 'px';
 

@@ -44,10 +44,10 @@ body {
 
 /* Круглый портрет эмоций вратаря */
 #gk-portrait-box {
-    width: 62px; height: 62px; border-radius: 50%;
-    border: 3px solid #fff; overflow: hidden;
+    width: 88px; height: 88px; border-radius: 50%;
+    border: 4px solid #fff; overflow: hidden;
     background: #2a3441;
-    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.7);
+    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.75);
     display: flex; justify-content: center; align-items: center;
     transition: background-color 0.2s ease, border-color 0.2s ease;
 }
@@ -78,21 +78,25 @@ body {
 
 /* Крупное табло КОЗЁЛ над воротами */
 #kozel-wrapper {
-    position: absolute; left: 50%; top: 82px; transform: translateX(-50%);
-    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    position: absolute; left: 50%; top: 106px; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center;
     z-index: 15;
 }
-.kozel-label {
-    font-size: 7px; color: #ffcc00; letter-spacing: 1px; text-shadow: 1px 1px 0 #000;
-}
 #kozel-board {
-    display: flex; gap: 8px; background: rgba(0, 0, 0, 0.8);
-    padding: 7px 14px; border-radius: 7px; border: 3px solid #666;
-    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.65);
+    display: flex; gap: 10px; background: rgba(0, 0, 0, 0.82);
+    padding: 9px 16px; border-radius: 8px; border: 3px solid #666;
+    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.7);
 }
-.k-letter { font-size: 20px; color: rgba(255, 255, 255, 0.2); transition: transform 0.15s ease, color 0.15s ease; }
-.k-letter.active { color: #ff3333; text-shadow: 0 0 8px #ff0000, 2px 2px 0 #400; }
-.k-letter.pop { transform: scale(1.35); }
+.k-letter { font-size: 26px; color: rgba(255, 255, 255, 0.22); transition: transform 0.15s ease, color 0.15s ease; }
+.k-letter.active { color: #ff3333; text-shadow: 0 0 10px #ff0000, 2px 2px 0 #400; }
+.k-letter.pop { transform: scale(1.38); }
+
+@media (max-height: 520px) {
+    #gk-portrait-box { width: 70px; height: 70px; border-width: 3px; }
+    #kozel-wrapper { top: 88px; }
+    #kozel-board { gap: 7px; padding: 6px 12px; }
+    .k-letter { font-size: 20px; }
+}
 
 #stats-board {
     display: flex; flex-direction: column; gap: 5px; align-items: flex-end;
