@@ -122,7 +122,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '25';
+const ASSET_VERSION = '26';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -312,16 +312,16 @@ function updateScreenMetrics() {
         ? assets.goals.img.naturalWidth / assets.goals.img.naturalHeight
         : (480 / 297);
     const availableHeight = Math.max(84, groundLevel - topHudReserve - 16);
-    const maxGoalHeight = Math.min(185, availableHeight * 0.72);
+    const maxGoalHeight = Math.min(156, availableHeight * 0.65);
 
-    let goalWidth = Math.max(190, Math.min(canvas.width * 0.68, 320));
+    let goalWidth = Math.max(185, Math.min(canvas.width * 0.58, 250));
     let goalHeight = goalWidth / goalAspect;
     if (goalHeight > maxGoalHeight) {
         goalHeight = maxGoalHeight;
         goalWidth = goalHeight * goalAspect;
     }
 
-    const goalY = topHudReserve + Math.max(4, (availableHeight - goalHeight) * 0.18);
+    const goalY = topHudReserve + Math.max(6, (availableHeight - goalHeight) * 0.22);
     goalBounds = {
         x: (canvas.width - goalWidth) / 2,
         y: goalY,
@@ -330,9 +330,9 @@ function updateScreenMetrics() {
         bottomY: goalY + goalHeight
     };
 
-    // Крупное табло КОЗЁЛ высоко сверху и подсказка под воротами поверх поля
+    // Крупное табло КОЗЁЛ высоко сверху и компактная подсказка под воротами
     uiKozelWrapper.style.top = kozelTop + 'px';
-    const msgTop = Math.min(Math.round(groundLevel - 46), Math.round(goalBounds.bottomY + 10));
+    const msgTop = Math.min(Math.round(groundLevel - 46), Math.round(goalBounds.bottomY + 8));
     uiMessage.style.top = msgTop + 'px';
 
     const gkAspect = (assets.gk.ready && assets.gk.img.naturalHeight)
@@ -507,7 +507,7 @@ function startReception() {
 
     ball.x = canvas.width * 0.5;
     receptionStartY = goalBounds.bottomY - 12;
-    receptionTargetY = Math.max(goalBounds.bottomY + 36, groundLevel - ballBaseRadius * 1.45);
+    receptionTargetY = Math.max(goalBounds.bottomY + 62, groundLevel - ballBaseRadius * 1.15);
     receptionProgress = 0;
     ball.y = receptionStartY;
     ball.size = BALL_START_RADIUS;
@@ -911,11 +911,15 @@ function processGameOver(isWin) {
 }
 
 function drawBackgroundCover(img, currentTime = 0) {
-    const scale = Math.max(canvas.width / img.width, canvas.height / img.height);
+    const coverScale = Math.max(canvas.width / img.width, canvas.height / img.height);
+    const zoom = (canvas.width / canvas.height) > 0.75 ? 1.14 : 1.34;
+    const scale = coverScale * zoom;
     const drawW = img.width * scale;
     const drawH = img.height * scale;
     const drawX = (canvas.width - drawW) * 0.5;
-    const drawY = (canvas.height - drawH) * 0.5;
+    // Выравниваем линию двора (y=445 на bg.png) чуть ниже основания ворот для единого масштаба
+    const desiredDrawY = (goalBounds.bottomY + 10) - 445 * scale;
+    const drawY = Math.max(canvas.height - drawH, Math.min(0, desiredDrawY));
     ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
     // Анимированные элементы двора в координатах оригинального bg.png (572x1024)
