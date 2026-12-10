@@ -59,12 +59,18 @@ const kozelSpans = [
 
 const assets = {
     bg: { img: new Image(), ready: false },
+    bg_anim_sheet: { img: new Image(), ready: false },
     goals: { img: new Image(), ready: false },
     gk: { img: new Image(), ready: false },
     gk_sheet: { img: new Image(), ready: false },
     gk_portrait_sheet: { img: new Image(), ready: false },
     ball: { img: new Image(), ready: false },
     feet_sheet: { img: new Image(), ready: false }
+};
+
+const BG_ANIM_META = {
+    frameWidth: 64,
+    frameHeight: 32
 };
 
 const PORTRAIT_META = {
@@ -109,7 +115,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '22';
+const ASSET_VERSION = '23';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -806,13 +812,140 @@ function processGameOver(isWin) {
     }
 }
 
-function drawBackgroundCover(img) {
+function drawBackgroundCover(img, currentTime = 0) {
     const scale = Math.max(canvas.width / img.width, canvas.height / img.height);
     const drawW = img.width * scale;
     const drawH = img.height * scale;
     const drawX = (canvas.width - drawW) * 0.5;
     const drawY = (canvas.height - drawH) * 0.5;
     ctx.drawImage(img, drawX, drawY, drawW, drawH);
+
+    // Анимированные элементы двора в системе координат bg.png (288x512)
+    const t = currentTime * 0.001;
+    ctx.save();
+    ctx.translate(drawX, drawY);
+    ctx.scale(scale, scale);
+
+    // 1. Облака и птицы (обрезаются по линии крыш, уходя за панельки)
+    if (assets.bg_anim_sheet.ready) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(288, 0);
+        ctx.lineTo(288, 12);
+        ctx.lineTo(226, 96);
+        ctx.lineTo(62, 96);
+        ctx.lineTo(0, 12);
+        ctx.closePath();
+        ctx.clip();
+
+        const fw = BG_ANIM_META.frameWidth;
+        const fh = BG_ANIM_META.frameHeight;
+        const cloudTracks = [
+            { frame: 0, speed: 3.2, y: 10, offset: 20 },
+            { frame: 1, speed: 2.1, y: 30, offset: 145 },
+            { frame: 0, speed: 1.5, y: 48, offset: 230 }
+        ];
+        for (let i = 0; i < cloudTracks.length; i++) {
+            const c = cloudTracks[i];
+            const cx = ((c.offset + t * c.speed) % 360) - 64;
+            ctx.drawImage(assets.bg_anim_sheet.img, c.frame * fw, 0, fw, fh, Math.round(cx), c.y, fw, fh);
+        }
+
+        // Дворовые голуби/вороны над крышами
+        const birdFrame = 2 + (Math.floor(currentTime / 150) % 3);
+        const bx1 = ((t * 14 + 40) % 340) - 32;
+        const by1 = 24 + Math.sin(t * 2.2) * 3;
+        ctx.drawImage(assets.bg_anim_sheet.img, birdFrame * fw, 0, fw, fh, Math.round(bx1), Math.round(by1), fw, fh);
+
+        const birdFrame2 = 2 + (Math.floor((currentTime + 110) / 170) % 3);
+        const bx2 = 310 - ((t * 10 + 120) % 360);
+        const by2 = 44 + Math.cos(t * 1.9) * 2.5;
+        ctx.drawImage(assets.bg_anim_sheet.img, birdFrame2 * fw, 0, fw, fh, Math.round(bx2), Math.round(by2), fw, fh);
+        ctx.restore();
+    }
+
+    // 2. Покачивающиеся провода между крышами
+    ctx.strokeStyle = 'rgba(22, 24, 30, 0.85)';
+    ctx.lineWidth = 1;
+    const wireSway = Math.sin(t * 1.5) * 1.8;
+    const wires = [
+        [28, 11, 66, 56 + wireSway, 104, 82],
+        [186, 82, 222, 55 - wireSway, 259, 11],
+        [104, 83, 145, 96 + wireSway * 0.7, 186, 83]
+    ];
+    for (let i = 0; i < wires.length; i++) {
+        const w = wires[i];
+        ctx.beginPath();
+        ctx.moveTo(w[0], w[1]);
+        ctx.quadraticCurveTo(w[2], w[3], w[4], w[5]);
+        ctx.stroke();
+    }
+
+    // 3. Мерцающий телевизор и окна в панельке
+    const tvPulse = 0.45 + 0.4 * Math.sin(t * 7.5) * Math.cos(t * 3.1);
+    ctx.fillStyle = 'rgba(120, 195, 255, ' + Math.max(0.15, tvPulse).toFixed(2) + ')';
+    ctx.fillRect(149, 121, 7, 6);
+
+    if (Math.sin(t * 0.7) > 0.2) {
+        ctx.fillStyle = 'rgba(242, 194, 92, 0.88)';
+        ctx.fillRect(88, 139, 7, 6);
+    }
+    if (Math.cos(t * 0.45) > 0.1) {
+        ctx.fillStyle = 'rgba(242, 194, 92, 0.82)';
+        ctx.fillRect(190, 173, 7, 6);
+    }
+
+    // 4. Бельевая верёвка между берёзами с покачиванием белья
+    ctx.strokeStyle = 'rgba(30, 32, 38, 0.8)';
+    ctx.beginPath();
+    ctx.moveTo(120, 214);
+    ctx.quadraticCurveTo(143, 219 + Math.sin(t * 2.0) * 1.2, 166, 214);
+    ctx.stroke();
+    const clothes = [
+        { x: 130, col: '#d44840', w: 5, h: 7 },
+        { x: 141, col: '#e6e8ec', w: 6, h: 8 },
+        { x: 152, col: '#4876b4', w: 5, h: 6 }
+    ];
+    for (let i = 0; i < clothes.length; i++) {
+        const cl = clothes[i];
+        const sway = Math.round(Math.sin(t * 2.6 + i * 1.3) * 1.5);
+        ctx.fillStyle = '#16181e';
+        ctx.fillRect(cl.x + sway - 1, 216, cl.w + 2, cl.h + 1);
+        ctx.fillStyle = cl.col;
+        ctx.fillRect(cl.x + sway, 216, cl.w, cl.h);
+    }
+
+    // 5. Качающиеся пустые качели на площадке (опора x=200, y=220)
+    const swingAng = Math.sin(t * 2.1) * 0.26;
+    const seatX = 200 + Math.sin(swingAng) * 25;
+    const seatY = 220 + Math.cos(swingAng) * 25;
+    ctx.strokeStyle = '#16181e';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(195, 220);
+    ctx.lineTo(seatX - 4, seatY);
+    ctx.moveTo(205, 220);
+    ctx.lineTo(seatX + 4, seatY);
+    ctx.stroke();
+    ctx.fillStyle = '#8e5a36';
+    ctx.fillRect(Math.round(seatX - 5), Math.round(seatY), 10, 2);
+
+    // 6. Редкие падающие листья с берёз и блики на лужах
+    for (let i = 0; i < 4; i++) {
+        const lt = (t * 0.22 + i * 0.27) % 1;
+        const lx = (i % 2 === 0 ? 116 : 166) + Math.sin(lt * 8 + i) * 9;
+        const ly = 186 + lt * 54;
+        ctx.fillStyle = (i % 2 === 0) ? 'rgba(136, 154, 72, 0.85)' : 'rgba(182, 168, 76, 0.85)';
+        ctx.fillRect(Math.round(lx), Math.round(ly), 2, 2);
+    }
+
+    const glint = Math.sin(t * 2.4) * 5;
+    ctx.fillStyle = 'rgba(176, 198, 214, 0.55)';
+    ctx.fillRect(Math.round(22 + glint), 437, 8, 1);
+    ctx.fillRect(Math.round(248 - glint), 467, 9, 1);
+
+    ctx.restore();
 }
 
 function drawFeet(currentTime) {
@@ -896,7 +1029,7 @@ function gameLoop(currentTime) {
 
     if (gameState === 'MENU' || gameState === 'GAMEOVER') {
         if (assets.bg.ready) {
-            drawBackgroundCover(assets.bg.img);
+            drawBackgroundCover(assets.bg.img, currentTime);
         } else {
             ctx.fillStyle = '#4CAF50';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -932,7 +1065,7 @@ function gameLoop(currentTime) {
 
     // 1. Фон двора
     if (assets.bg.ready) {
-        drawBackgroundCover(assets.bg.img);
+        drawBackgroundCover(assets.bg.img, currentTime);
     } else {
         ctx.fillStyle = '#4CAF50';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
