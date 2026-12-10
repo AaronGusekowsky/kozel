@@ -95,19 +95,19 @@ const PORTRAIT_META = {
 const KOZEL_CHARS = ['К', 'О', 'З', 'Ё', 'Л'];
 
 const GK_SHEET_META = {
-    frameWidth: 160,
-    frameHeight: 128,
+    frameWidth: 80,
+    frameHeight: 52,
     tags: {
-        idle:            { from: 0,  to: 1,  durations: [260, 260] },
-        dive_right:      { from: 2,  to: 3,  durations: [80, 260] },
-        dive_left:       { from: 4,  to: 5,  durations: [80, 260] },
-        low_dive_right:  { from: 6,  to: 7,  durations: [80, 260] },
-        low_dive_left:   { from: 8,  to: 9,  durations: [80, 260] },
-        foot_save_right: { from: 10, to: 11, durations: [75, 250] },
-        foot_save_left:  { from: 12, to: 13, durations: [75, 250] },
-        catch_center:    { from: 14, to: 15, durations: [90, 250] },
-        taunt_point:     { from: 16, to: 18, durations: [140, 140, 140] },
-        taunt_bend:      { from: 19, to: 21, durations: [130, 130, 130] }
+        idle:            { from: 0,  to: 3,  durations: [160, 150, 160, 150] },
+        dive_right:      { from: 4,  to: 7,  durations: [65, 85, 140, 140] },
+        dive_left:       { from: 8,  to: 11, durations: [65, 85, 140, 140] },
+        low_dive_right:  { from: 12, to: 15, durations: [65, 85, 140, 140] },
+        low_dive_left:   { from: 16, to: 19, durations: [65, 85, 140, 140] },
+        foot_save_right: { from: 20, to: 23, durations: [65, 80, 140, 120] },
+        foot_save_left:  { from: 24, to: 27, durations: [65, 80, 140, 120] },
+        catch_center:    { from: 28, to: 31, durations: [75, 90, 140, 140] },
+        taunt_point:     { from: 32, to: 35, durations: [120, 110, 120, 110] },
+        taunt_bend:      { from: 36, to: 39, durations: [115, 115, 115, 115] }
     }
 };
 
@@ -122,7 +122,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '28';
+const ASSET_VERSION = '29';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -338,7 +338,8 @@ function updateScreenMetrics() {
     const gkAspect = (assets.gk.ready && assets.gk.img.naturalHeight)
         ? assets.gk.img.naturalWidth / assets.gk.img.naturalHeight
         : (291 / 536);
-    gkHeight = Math.round(goalHeight * 0.64);
+    // Масштаб ~2x под нативный 1x-спрайт вратаря (52px -> ~104px) в духе Punch Club
+    gkHeight = Math.round(goalHeight * 0.72);
     gkWidth = Math.round(gkHeight * gkAspect);
 
     const minGkX = goalBounds.x;
@@ -1084,6 +1085,53 @@ function drawPortrait(currentTime) {
     );
 }
 
+function drawPixelDitherShadow(cx, cy, rx, ry, scaleFactor = 1) {
+    // 2-слойная пиксельная тень #000000 с хаотичным дизерингом (стандарт Lazy Bear / Punch Club)
+    const step = 2;
+    const effRx = Math.max(4, rx * scaleFactor);
+    const effRy = Math.max(2, ry * scaleFactor);
+    const x0 = Math.floor((cx - effRx) / step) * step;
+    const x1 = Math.ceil((cx + effRx) / step) * step;
+    const y0 = Math.floor((cy - effRy) / step) * step;
+    const y1 = Math.ceil((cy + effRy) / step) * step;
+
+    ctx.save();
+    ctx.fillStyle = '#000000';
+    for (let py = y0; py <= y1; py += step) {
+        const ny = (py - cy) / effRy;
+        for (let px = x0; px <= x1; px += step) {
+            const nx = (px - cx) / effRx;
+            const d2 = nx * nx + ny * ny;
+            if (d2 > 1.0) continue;
+            // Детерминированный хаотичный дизеринг на внешних границах (без шашечек)
+            const h = (((px >> 1) * 73856093) ^ ((py >> 1) * 19349663)) & 15;
+            if (d2 <= 0.56) {
+                // Внутреннее ядро: второй слой накладывается поверх первого (20% + 30%)
+                ctx.globalAlpha = 0.20;
+                ctx.fillRect(px, py, step, step);
+                ctx.globalAlpha = 0.30;
+                ctx.fillRect(px, py, step, step);
+            } else if (d2 <= 0.78 || (h < 9)) {
+                ctx.globalAlpha = 0.20;
+                ctx.fillRect(px, py, step, step);
+            }
+        }
+    }
+    ctx.restore();
+}
+
+function stepTagLoopFrame(tag, elapsedMs) {
+    let total = 0;
+    for (let i = 0; i < tag.durations.length; i++) total += tag.durations[i];
+    if (total <= 0) return tag.from;
+    let rem = elapsedMs % total;
+    for (let i = 0; i < tag.durations.length; i++) {
+        if (rem < tag.durations[i]) return tag.from + i;
+        rem -= tag.durations[i];
+    }
+    return tag.from;
+}
+
 function gameLoop(currentTime) {
     const dt = Math.min((currentTime - lastFrameTime) / 1000, 0.1);
     const frameScale = dt * 60;
@@ -1141,15 +1189,10 @@ function gameLoop(currentTime) {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
-    // 2. ВОРОТА + ТЕНИ ПОД ШТАНГАМИ НА ЗЕМЛЕ
+    // 2. ВОРОТА + 2-СЛОЙНЫЕ ПИКСЕЛЬНЫЕ ТЕНИ ПОД ШТАНГАМИ НА ЗЕМЛЕ
     const goalGroundLine = goalBounds.bottomY - goalBounds.height * 0.06;
-    ctx.save();
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
-    ctx.beginPath();
-    ctx.ellipse(goalBounds.x + goalBounds.width * 0.09, goalGroundLine, goalBounds.width * 0.07, 4, 0, 0, Math.PI * 2);
-    ctx.ellipse(goalBounds.x + goalBounds.width * 0.91, goalGroundLine, goalBounds.width * 0.07, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    drawPixelDitherShadow(goalBounds.x + goalBounds.width * 0.09, goalGroundLine, goalBounds.width * 0.07, 4, 1);
+    drawPixelDitherShadow(goalBounds.x + goalBounds.width * 0.91, goalGroundLine, goalBounds.width * 0.07, 4, 1);
 
     if (assets.goals.ready) {
         ctx.drawImage(assets.goals.img, goalBounds.x, goalBounds.y, goalBounds.width, goalBounds.height);
@@ -1159,7 +1202,7 @@ function gameLoop(currentTime) {
         ctx.strokeRect(goalBounds.x, goalBounds.y, goalBounds.width, goalBounds.height);
     }
 
-    // 3. ВРАТАРЬ С ПОКАДРОВОЙ АНИМАЦИЕЙ (СТОЙКА, БРОСКИ, ОТБИТИЕ НОГОЙ, ЛОВЛЯ, НАСМЕШКИ)
+    // 3. ВРАТАРЬ С ПОКАДРОВОЙ АНИМАЦИЕЙ В СТИЛЕ PUNCH CLUB (4 КАДРА НА ДЕЙСТВИЕ)
     const prevGkX = gkX;
     if (gameState !== 'SHOT_ANIMATION' && gameState !== 'RESULT') {
         const center = goalBounds.x + (goalBounds.width - gkWidth) * 0.5;
@@ -1175,42 +1218,36 @@ function gameLoop(currentTime) {
     let gkFrameIdx = activeTag.from;
     let gkJumpOffsetY = 0;
 
-    if (activeTagName === 'idle') {
-        const step = Math.floor(currentTime / activeTag.durations[0]) % 2;
-        gkFrameIdx = activeTag.from + step;
-    } else if (activeTagName.startsWith('taunt_')) {
-        const frameCount = activeTag.to - activeTag.from + 1;
-        const step = Math.floor(currentTime / activeTag.durations[0]) % frameCount;
-        gkFrameIdx = activeTag.from + step;
+    if (activeTagName === 'idle' || activeTagName.startsWith('taunt_')) {
+        gkFrameIdx = stepTagLoopFrame(activeTag, currentTime);
     } else {
         const actionProgress = gameState === 'RESULT' ? 1 : Math.min(1, animProgress * 1.35);
-        gkFrameIdx = actionProgress < 0.16 ? activeTag.from : activeTag.to;
+        if (actionProgress < 0.14) gkFrameIdx = activeTag.from;
+        else if (actionProgress < 0.34) gkFrameIdx = Math.min(activeTag.to, activeTag.from + 1);
+        else if (actionProgress < 0.80) gkFrameIdx = Math.min(activeTag.to, activeTag.from + 2);
+        else gkFrameIdx = activeTag.to;
 
-        if (gameState === 'SHOT_ANIMATION' && actionProgress >= 0.16) {
-            const airT = (actionProgress - 0.16) / 0.84;
+        if (gameState === 'SHOT_ANIMATION' && actionProgress >= 0.14) {
+            const airT = (actionProgress - 0.14) / 0.86;
             if (activeTagName.startsWith('dive_')) {
-                gkJumpOffsetY = -Math.sin(airT * Math.PI) * (goalBounds.height * 0.24);
+                gkJumpOffsetY = -Math.sin(airT * Math.PI) * (goalBounds.height * 0.22);
             } else if (activeTagName.startsWith('low_dive_')) {
-                gkJumpOffsetY = -Math.sin(airT * Math.PI) * (goalBounds.height * 0.06);
+                gkJumpOffsetY = -Math.sin(airT * Math.PI) * (goalBounds.height * 0.05);
             }
         }
     }
 
     const isStanding = (activeTagName === 'idle');
-    const gkBob = isStanding ? Math.abs(Math.sin(currentTime * 0.012)) * 2.5 : 0;
-    const gkTilt = isStanding ? Math.max(-0.1, Math.min(0.1, gkVelocityX * 0.04)) : 0;
+    const gkBob = isStanding ? Math.round(Math.abs(Math.sin(currentTime * 0.008)) * 1.5) : 0;
+    const gkTilt = isStanding ? Math.max(-0.07, Math.min(0.07, gkVelocityX * 0.03)) : 0;
     const gkFootLine = goalBounds.bottomY - goalBounds.height * 0.06;
     const gkBaseY = gkFootLine - gkHeight + gkBob + gkJumpOffsetY;
 
-    // Тень под вратарём на земле (всегда остаётся на линии грунта, при прыжке сужается)
+    // 2-слойная пиксельная тень вратаря на грунте (сужается при высоком прыжке)
     const gkAirLift = Math.max(0, -gkJumpOffsetY);
     const gkShadowScale = Math.max(0.55, 1 - gkAirLift / 70);
-    ctx.save();
-    ctx.fillStyle = 'rgba(0, 0, 0, ' + (0.42 * gkShadowScale).toFixed(2) + ')';
-    ctx.beginPath();
-    ctx.ellipse(gkX + gkWidth * 0.5, gkFootLine, gkWidth * 0.52 * gkShadowScale, 4.5 * gkShadowScale, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    const gkShadowWidthMul = activeTagName.includes('dive_') ? 1.35 : 1.0;
+    drawPixelDitherShadow(gkX + gkWidth * 0.5, gkFootLine, gkWidth * 0.52 * gkShadowWidthMul, 5, gkShadowScale);
 
     ctx.save();
     ctx.translate(gkX + gkWidth * 0.5, gkBaseY + gkHeight);
