@@ -70,8 +70,8 @@ const assets = {
 };
 
 const BALL_SHEET_META = {
-    frameWidth: 64,
-    frameHeight: 64,
+    frameWidth: 80,
+    frameHeight: 80,
     frameCount: 6
 };
 
@@ -122,7 +122,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '24';
+const ASSET_VERSION = '25';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -918,130 +918,85 @@ function drawBackgroundCover(img, currentTime = 0) {
     const drawY = (canvas.height - drawH) * 0.5;
     ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
-    // Анимированные элементы двора в системе координат bg.png (288x512)
+    // Анимированные элементы двора в координатах оригинального bg.png (572x1024)
     const t = currentTime * 0.001;
     ctx.save();
     ctx.translate(drawX, drawY);
     ctx.scale(scale, scale);
 
-    // 1. Облака и птицы (обрезаются по линии крыш, уходя за панельки)
+    // 1. Облака и птицы (обрезаются по крышам оригинальных панелек)
     if (assets.bg_anim_sheet.ready) {
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.lineTo(288, 0);
-        ctx.lineTo(288, 12);
-        ctx.lineTo(226, 96);
-        ctx.lineTo(62, 96);
-        ctx.lineTo(0, 12);
+        ctx.lineTo(572, 0);
+        ctx.lineTo(572, 46);
+        ctx.lineTo(444, 214);
+        ctx.lineTo(144, 214);
+        ctx.lineTo(0, 48);
         ctx.closePath();
         ctx.clip();
 
         const fw = BG_ANIM_META.frameWidth;
         const fh = BG_ANIM_META.frameHeight;
         const cloudTracks = [
-            { frame: 0, speed: 3.2, y: 10, offset: 20 },
-            { frame: 1, speed: 2.1, y: 30, offset: 145 },
-            { frame: 0, speed: 1.5, y: 48, offset: 230 }
+            { frame: 0, speed: 5.5, y: 26, scale: 2.1, offset: 40, alpha: 0.34 },
+            { frame: 1, speed: 3.8, y: 74, scale: 1.85, offset: 290, alpha: 0.28 },
+            { frame: 0, speed: 2.6, y: 112, scale: 1.6, offset: 450, alpha: 0.22 }
         ];
         for (let i = 0; i < cloudTracks.length; i++) {
             const c = cloudTracks[i];
-            const cx = ((c.offset + t * c.speed) % 360) - 64;
-            ctx.drawImage(assets.bg_anim_sheet.img, c.frame * fw, 0, fw, fh, Math.round(cx), c.y, fw, fh);
+            const cw = fw * c.scale;
+            const ch = fh * c.scale;
+            const cx = ((c.offset + t * c.speed) % (572 + cw)) - cw;
+            ctx.globalAlpha = c.alpha;
+            ctx.drawImage(assets.bg_anim_sheet.img, c.frame * fw, 0, fw, fh, Math.round(cx), c.y, cw, ch);
         }
+        ctx.globalAlpha = 1;
 
-        // Дворовые голуби/вороны над крышами
+        // Летящие птицы над крышами
         const birdFrame = 2 + (Math.floor(currentTime / 150) % 3);
-        const bx1 = ((t * 14 + 40) % 340) - 32;
-        const by1 = 24 + Math.sin(t * 2.2) * 3;
-        ctx.drawImage(assets.bg_anim_sheet.img, birdFrame * fw, 0, fw, fh, Math.round(bx1), Math.round(by1), fw, fh);
+        const bx1 = ((t * 24 + 80) % 660) - 64;
+        const by1 = 56 + Math.sin(t * 2.2) * 6;
+        ctx.drawImage(assets.bg_anim_sheet.img, birdFrame * fw, 0, fw, fh, Math.round(bx1), Math.round(by1), fw * 1.1, fh * 1.1);
 
-        const birdFrame2 = 2 + (Math.floor((currentTime + 110) / 170) % 3);
-        const bx2 = 310 - ((t * 10 + 120) % 360);
-        const by2 = 44 + Math.cos(t * 1.9) * 2.5;
-        ctx.drawImage(assets.bg_anim_sheet.img, birdFrame2 * fw, 0, fw, fh, Math.round(bx2), Math.round(by2), fw, fh);
+        const birdFrame2 = 2 + (Math.floor((currentTime + 110) / 175) % 3);
+        const bx2 = 600 - ((t * 17 + 220) % 680);
+        const by2 = 104 + Math.cos(t * 1.9) * 5;
+        ctx.drawImage(assets.bg_anim_sheet.img, birdFrame2 * fw, 0, fw, fh, Math.round(bx2), Math.round(by2), fw * 0.9, fh * 0.9);
         ctx.restore();
     }
 
-    // 2. Покачивающиеся провода между крышами
-    ctx.strokeStyle = 'rgba(22, 24, 30, 0.85)';
-    ctx.lineWidth = 1;
-    const wireSway = Math.sin(t * 1.5) * 1.8;
-    const wires = [
-        [28, 11, 66, 56 + wireSway, 104, 82],
-        [186, 82, 222, 55 - wireSway, 259, 11],
-        [104, 83, 145, 96 + wireSway * 0.7, 186, 83]
-    ];
-    for (let i = 0; i < wires.length; i++) {
-        const w = wires[i];
-        ctx.beginPath();
-        ctx.moveTo(w[0], w[1]);
-        ctx.quadraticCurveTo(w[2], w[3], w[4], w[5]);
-        ctx.stroke();
-    }
+    // 2. Мерцающий телевизор и тёплый свет в окнах оригинальной панельки
+    const tvPulse = 0.28 + 0.26 * Math.sin(t * 7.5) * Math.cos(t * 3.1);
+    ctx.fillStyle = 'rgba(130, 200, 255, ' + Math.max(0.08, tvPulse).toFixed(2) + ')';
+    ctx.fillRect(282, 240, 14, 14);
+    ctx.fillRect(206, 290, 12, 13);
 
-    // 3. Мерцающий телевизор и окна в панельке
-    const tvPulse = 0.45 + 0.4 * Math.sin(t * 7.5) * Math.cos(t * 3.1);
-    ctx.fillStyle = 'rgba(120, 195, 255, ' + Math.max(0.15, tvPulse).toFixed(2) + ')';
-    ctx.fillRect(149, 121, 7, 6);
-
-    if (Math.sin(t * 0.7) > 0.2) {
-        ctx.fillStyle = 'rgba(242, 194, 92, 0.88)';
-        ctx.fillRect(88, 139, 7, 6);
+    if (Math.sin(t * 0.65) > 0.15) {
+        ctx.fillStyle = 'rgba(246, 198, 96, 0.55)';
+        ctx.fillRect(181, 250, 13, 13);
     }
     if (Math.cos(t * 0.45) > 0.1) {
-        ctx.fillStyle = 'rgba(242, 194, 92, 0.82)';
-        ctx.fillRect(190, 173, 7, 6);
+        ctx.fillStyle = 'rgba(246, 198, 96, 0.52)';
+        ctx.fillRect(379, 267, 13, 13);
     }
 
-    // 4. Бельевая верёвка между берёзами с покачиванием белья
-    ctx.strokeStyle = 'rgba(30, 32, 38, 0.8)';
-    ctx.beginPath();
-    ctx.moveTo(120, 214);
-    ctx.quadraticCurveTo(143, 219 + Math.sin(t * 2.0) * 1.2, 166, 214);
-    ctx.stroke();
-    const clothes = [
-        { x: 130, col: '#d44840', w: 5, h: 7 },
-        { x: 141, col: '#e6e8ec', w: 6, h: 8 },
-        { x: 152, col: '#4876b4', w: 5, h: 6 }
-    ];
-    for (let i = 0; i < clothes.length; i++) {
-        const cl = clothes[i];
-        const sway = Math.round(Math.sin(t * 2.6 + i * 1.3) * 1.5);
-        ctx.fillStyle = '#16181e';
-        ctx.fillRect(cl.x + sway - 1, 216, cl.w + 2, cl.h + 1);
-        ctx.fillStyle = cl.col;
-        ctx.fillRect(cl.x + sway, 216, cl.w, cl.h);
+    // 3. Падающие с берёз листья
+    for (let i = 0; i < 6; i++) {
+        const lt = (t * 0.18 + i * 0.19) % 1;
+        const baseTreeX = (i % 2 === 0) ? 296 : 398;
+        const lx = baseTreeX + Math.sin(lt * 7 + i * 1.7) * 18;
+        const ly = 325 + lt * 105;
+        ctx.fillStyle = (i % 2 === 0) ? 'rgba(128, 144, 68, 0.85)' : 'rgba(176, 162, 76, 0.85)';
+        ctx.fillRect(Math.round(lx), Math.round(ly), 3, 3);
     }
 
-    // 5. Качающиеся пустые качели на площадке (опора x=200, y=220)
-    const swingAng = Math.sin(t * 2.1) * 0.26;
-    const seatX = 200 + Math.sin(swingAng) * 25;
-    const seatY = 220 + Math.cos(swingAng) * 25;
-    ctx.strokeStyle = '#16181e';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(195, 220);
-    ctx.lineTo(seatX - 4, seatY);
-    ctx.moveTo(205, 220);
-    ctx.lineTo(seatX + 4, seatY);
-    ctx.stroke();
-    ctx.fillStyle = '#8e5a36';
-    ctx.fillRect(Math.round(seatX - 5), Math.round(seatY), 10, 2);
-
-    // 6. Редкие падающие листья с берёз и блики на лужах
-    for (let i = 0; i < 4; i++) {
-        const lt = (t * 0.22 + i * 0.27) % 1;
-        const lx = (i % 2 === 0 ? 116 : 166) + Math.sin(lt * 8 + i) * 9;
-        const ly = 186 + lt * 54;
-        ctx.fillStyle = (i % 2 === 0) ? 'rgba(136, 154, 72, 0.85)' : 'rgba(182, 168, 76, 0.85)';
-        ctx.fillRect(Math.round(lx), Math.round(ly), 2, 2);
-    }
-
-    const glint = Math.sin(t * 2.4) * 5;
-    ctx.fillStyle = 'rgba(176, 198, 214, 0.55)';
-    ctx.fillRect(Math.round(22 + glint), 437, 8, 1);
-    ctx.fillRect(Math.round(248 - glint), 467, 9, 1);
+    // 4. Лёгкие блики ветра на лужах (слева y~762 и справа y~922)
+    const glint = Math.sin(t * 2.2) * 10;
+    ctx.fillStyle = 'rgba(180, 200, 214, 0.42)';
+    ctx.fillRect(Math.round(100 + glint), 762, 16, 2);
+    ctx.fillRect(Math.round(522 - glint), 922, 18, 2);
 
     ctx.restore();
 }
