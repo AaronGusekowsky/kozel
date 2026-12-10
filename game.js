@@ -65,7 +65,14 @@ const assets = {
     gk_sheet: { img: new Image(), ready: false },
     gk_portrait_sheet: { img: new Image(), ready: false },
     ball: { img: new Image(), ready: false },
+    ball_sheet: { img: new Image(), ready: false },
     feet_sheet: { img: new Image(), ready: false }
+};
+
+const BALL_SHEET_META = {
+    frameWidth: 64,
+    frameHeight: 64,
+    frameCount: 6
 };
 
 const BG_ANIM_META = {
@@ -115,7 +122,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '23';
+const ASSET_VERSION = '24';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -128,15 +135,15 @@ Object.keys(assets).forEach(key => {
 });
 
 const SHOT_CONFIG = {
-    toe:      { cost: 1, missBonus: 0,  saveBonus: 0  },
-    instep:   { cost: 1, missBonus: -1, saveBonus: -4 },
-    head:     { cost: 2, missBonus: 6,  saveBonus: 8  },
-    knee:     { cost: 3, missBonus: 12, saveBonus: 15 },
-    scissors: { cost: 5, missBonus: 22, saveBonus: 25 }
+    toe:      { cost: 1, missBonus: 0,  saveBonus: 0,  arc: 18 },
+    instep:   { cost: 1, missBonus: -1, saveBonus: -4, arc: 34 },
+    head:     { cost: 2, missBonus: 6,  saveBonus: 8,  arc: 56 },
+    knee:     { cost: 3, missBonus: 12, saveBonus: 15, arc: 46 },
+    scissors: { cost: 5, missBonus: 22, saveBonus: 25, arc: 72 }
 };
 
-const BALL_BASE_RADIUS = 24;
-const BALL_START_RADIUS = 8;
+let ballBaseRadius = 34;
+const BALL_START_RADIUS = 10;
 
 // Пропорции вратаря (пересчитываются под размер экрана и ассета)
 let gkWidth = 52;
@@ -152,7 +159,10 @@ let goalBounds = { x: 0, y: 0, width: 0, height: 0, bottomY: 0 };
 
 // ПЕРЕМЕННЫЕ ПРОЦЕДУРНОЙ АНИМАЦИИ
 let screenShake = 0;
+let hitStopTimer = 0;
 let particles = [];
+let ballTrail = [];
+let impactRings = [];
 let floatingTexts = [];
 let footKickLeft = 0;
 let footKickRight = 0;
@@ -200,18 +210,30 @@ function addScreenShake(amount) {
     screenShake = Math.max(screenShake, amount);
 }
 
-function spawnDust(x, y, count = 6) {
+function spawnDust(x, y, count = 6, color = '180, 175, 160') {
     for (let i = 0; i < count; i++) {
         particles.push({
             x: x + (Math.random() - 0.5) * 16,
             y: y + (Math.random() - 0.5) * 6,
-            vx: (Math.random() - 0.5) * 4,
-            vy: -Math.random() * 2.5 - 0.5,
+            vx: (Math.random() - 0.5) * 4.5,
+            vy: -Math.random() * 2.8 - 0.6,
             size: Math.random() > 0.5 ? 3 : 2,
+            color,
             alpha: 1.0,
             life: 0.35 + Math.random() * 0.25
         });
     }
+}
+
+function spawnImpactRing(x, y, color = '#ffffff', maxR = 26) {
+    impactRings.push({
+        x,
+        y,
+        r: 6,
+        maxR,
+        color,
+        alpha: 0.9
+    });
 }
 
 function getGoalInnerBounds() {
@@ -234,18 +256,22 @@ let gameStartTime = 0;
 let gameState = 'MENU';
 let roundTimerId = null;
 
-// Мяч с поддержкой вращения и squash & stretch
+// Мяч с поддержкой 3D-вращения, шлейфа и squash & stretch
 let ball = {
     x: 0,
     y: 0,
-    size: BALL_BASE_RADIUS,
+    size: 34,
     vx: 0,
     vy: 0,
     sizeSpeed: 0,
     ay: 0,
     rotation: 0,
+    spinPhase: 0,
+    spinSpeed: 0.08,
     scaleX: 1,
-    scaleY: 1
+    scaleY: 1,
+    hoverBaseY: 0,
+    postPhysics: false
 };
 
 let targetGoalX = 0, targetGoalY = 0;
@@ -253,6 +279,11 @@ let selectedShotType = 'toe';
 let selectedShotCost = 1;
 let powerCursorPos = 0, powerDirection = 1, selectedPower = 50;
 let animStartX = 0, animStartY = 0, animEndX = 0, animEndY = 0, animProgress = 0;
+let shotArcHeight = 28;
+let shotCurveX = 0;
+let receptionProgress = 0;
+let receptionStartY = 0;
+let receptionTargetY = 0;
 let shotOutcome = 'GOAL';
 
 let cursor = { pos: 0, speed: 1.3, direction: 1 };
@@ -266,6 +297,7 @@ function updateScreenMetrics() {
     ctx.imageSmoothingEnabled = false;
 
     const isCompact = canvas.height <= 520;
+    ballBaseRadius = Math.round(Math.min(40, Math.max(28, canvas.width * 0.088)));
     const kozelTop = isCompact ? 86 : 104;
     const kozelHeight = isCompact ? 38 : 50;
     const topHudReserve = kozelTop + kozelHeight + 10;
@@ -356,13 +388,17 @@ function clearRoundTimer() {
 
 function resetVisualEffects() {
     screenShake = 0;
+    hitStopTimer = 0;
     particles = [];
+    ballTrail = [];
+    impactRings = [];
     floatingTexts = [];
     footKickLeft = 0;
     footKickRight = 0;
     feetAnim.tag = null;
     feetAnim.startTime = 0;
     gkAnimTag = 'idle';
+    ball.postPhysics = false;
     uiLetterPopup.style.display = 'none';
     uiLetterPopup.classList.remove('animate');
     kozelSpans.forEach(sp => sp.classList.remove('pop'));
@@ -466,18 +502,22 @@ function startReception() {
     setPortraitMood('focused');
     uiLetterPopup.style.display = 'none';
     timeLeft = 10.0;
+    ballTrail = [];
+    ball.postPhysics = false;
 
     ball.x = canvas.width * 0.5;
-    ball.y = goalBounds.bottomY - 12;
+    receptionStartY = goalBounds.bottomY - 12;
+    receptionTargetY = Math.max(goalBounds.bottomY + 36, groundLevel - ballBaseRadius * 1.45);
+    receptionProgress = 0;
+    ball.y = receptionStartY;
     ball.size = BALL_START_RADIUS;
     ball.rotation = 0;
+    ball.spinPhase = 0;
+    ball.spinSpeed = 0.14;
     ball.scaleX = 1;
     ball.scaleY = 1;
-
-    const targetY = Math.max(goalBounds.bottomY + 30, groundLevel - 40);
-    ball.vy = (targetY - ball.y) / 600;
     ball.vx = 0;
-    ball.sizeSpeed = (BALL_BASE_RADIUS - BALL_START_RADIUS) / 600;
+    ball.vy = 0;
     ball.ay = 0;
 
     cursor.pos = Math.random() * 100;
@@ -508,14 +548,18 @@ function startJuggling(isPerfect) {
     );
 
     const playHeight = Math.max(120, groundLevel - ceilingLevel);
-    ball.size = BALL_BASE_RADIUS;
+    ballTrail = [];
+    ball.postPhysics = false;
+    ball.size = ballBaseRadius;
     ball.y = ceilingLevel + playHeight * 0.45;
     ball.x = canvas.width * 0.5;
-    ball.vy = -Math.min(7, playHeight * 0.032);
+    ball.vy = -Math.min(7.5, playHeight * 0.034);
     ball.vx = (Math.random() - 0.5) * 3.5;
-    ball.ay = 0.32;
-    ball.scaleX = 0.85;
-    ball.scaleY = 1.2;
+    ball.ay = 0.34;
+    ball.spinSpeed = 0.12;
+    ball.scaleX = 0.82;
+    ball.scaleY = 1.24;
+    spawnImpactRing(ball.x, ball.y, '#ffcc00', 32);
 }
 
 function hitBall(foot) {
@@ -526,9 +570,9 @@ function hitBall(foot) {
 
     const centerX = canvas.width * 0.5;
     const diffX = ball.x - centerX;
-    const isCenter = Math.abs(diffX) <= 38;
+    const isCenter = Math.abs(diffX) <= 42;
 
-    if (isCenter || (foot === 'left' && diffX < -38) || (foot === 'right' && diffX > 38)) {
+    if (isCenter || (foot === 'left' && diffX < -42) || (foot === 'right' && diffX > 42)) {
         // Высокий мяч отбивается коленом, низкий — прямой ногой (стопой)
         const kneeThreshold = ceilingLevel + playHeight * 0.56;
         const isKneeHit = ball.y < kneeThreshold;
@@ -543,24 +587,26 @@ function hitBall(foot) {
         ball.vx = (foot === 'left') ? xPush : -xPush;
         ball.ay = Math.min(0.55, ball.ay + 0.012);
         ball.vy = isKneeHit
-            ? (-7.2 - Math.random() * 1.6)
-            : (-9.2 - Math.random() * 1.8);
+            ? (-7.8 - Math.random() * 1.6)
+            : (-9.8 - Math.random() * 1.8);
+        ball.spinSpeed = (foot === 'left' ? 0.22 : -0.22) + (Math.random() - 0.5) * 0.08;
 
-        // Squash & stretch мяча при ударе
-        ball.scaleX = isKneeHit ? 1.2 : 1.32;
-        ball.scaleY = isKneeHit ? 0.8 : 0.68;
+        // Выразительный squash & stretch мяча + ударное кольцо
+        ball.scaleX = isKneeHit ? 1.26 : 1.38;
+        ball.scaleY = isKneeHit ? 0.76 : 0.64;
+        spawnImpactRing(ball.x, ball.y + ball.size * 0.35, isKneeHit ? '#00e5ff' : '#ffdd44', isKneeHit ? 28 : 34);
 
         // Нога появляется только в момент нажатия кнопки набивания
         if (foot === 'left') {
             footKickLeft = 24;
             feetAnim.tag = isKneeHit ? 'knee_left' : 'foot_left';
             feetAnim.startTime = performance.now();
-            spawnDust(canvas.width * 0.5 - 45, groundLevel + 10, 5);
+            spawnDust(canvas.width * 0.5 - 45, groundLevel + 10, 6);
         } else {
             footKickRight = 24;
             feetAnim.tag = isKneeHit ? 'knee_right' : 'foot_right';
             feetAnim.startTime = performance.now();
-            spawnDust(canvas.width * 0.5 + 45, groundLevel + 10, 5);
+            spawnDust(canvas.width * 0.5 + 45, groundLevel + 10, 6);
         }
 
         const hitLabel = isKneeHit ? "КОЛЕНО +15" : "СТОПА +10";
@@ -597,9 +643,13 @@ function startAimingPhase() {
     targetGoalX = 0;
     targetGoalY = 0;
     uiJuggling.style.display = 'none';
+    ballTrail = [];
     ball.vy = 0;
     ball.ay = 0;
     ball.vx = 0;
+    ball.hoverBaseY = Math.min(groundLevel - ball.size - 16, Math.max(goalBounds.bottomY + 30, ball.y));
+    ball.y = ball.hoverBaseY;
+    ball.spinSpeed = 0.05;
     showMessage("ТАПНИ В СТВОР ВОРОТ ДЛЯ УДАРА!", "#ffcc00");
 }
 
@@ -640,14 +690,24 @@ function startShotAnimation() {
     animStartX = ball.x;
     animStartY = ball.y;
     animProgress = 0;
+    ballTrail = [];
+    ball.postPhysics = false;
 
-    addScreenShake(6);
-    ball.scaleX = 0.7;
-    ball.scaleY = 1.35;
+    hitStopTimer = 0.045;
+    addScreenShake(7);
+    ball.scaleX = 0.65;
+    ball.scaleY = 1.42;
+    ball.spinSpeed = 0.36 + (selectedPower / 100) * 0.28;
+    spawnImpactRing(ball.x, ball.y, '#ffffff', 42);
+    spawnDust(ball.x, groundLevel + 4, 8);
 
     gkAnimStartX = gkX;
     const gkCenter = gkX + gkWidth * 0.5;
-    const shotCfg = SHOT_CONFIG[selectedShotType] || { missBonus: 0, saveBonus: 0 };
+    const shotCfg = SHOT_CONFIG[selectedShotType] || { missBonus: 0, saveBonus: 0, arc: 30 };
+    shotArcHeight = shotCfg.arc + (1 - selectedPower / 100) * 18;
+    shotCurveX = (selectedShotType === 'instep' || selectedShotType === 'scissors')
+        ? ((targetGoalX > animStartX ? -1 : 1) * 18)
+        : 0;
     const inner = getGoalInnerBounds();
     const relY = (targetGoalY - inner.minY) / Math.max(1, inner.maxY - inner.minY);
     const dx = targetGoalX - gkCenter;
@@ -716,11 +776,23 @@ function triggerBigLetterPopup(char) {
 }
 
 function finishShot() {
+    const goalFloorY = goalBounds.bottomY - goalBounds.height * 0.08;
+
     if (shotOutcome === 'GOAL') {
         gameState = 'RESULT';
         clearRoundTimer();
         setPortraitMood('angry');
         showMessage("ГОЛ!", "#00ff00");
+        hitStopTimer = 0.05;
+        spawnImpactRing(ball.x, ball.y, '#00ff00', 36);
+        spawnDust(ball.x, ball.y, 10, '100, 255, 120');
+
+        // Мяч падает внутри ворот и упруго отскакивает от земли
+        ball.postPhysics = true;
+        ball.vx = (Math.random() - 0.5) * 2.2;
+        ball.vy = 1.4;
+        ball.ay = 0.38;
+        ball.spinSpeed = 0.14;
 
         const startIdx = kozelLetters;
         const targetLetters = Math.min(5, kozelLetters + selectedShotCost);
@@ -757,17 +829,43 @@ function finishShot() {
             startReception();
         }, totalWait);
     } else if (shotOutcome === 'SAVE') {
-        addScreenShake(5);
+        addScreenShake(6);
+        hitStopTimer = 0.055;
         hapticNotify('warning');
         setPortraitMood('proud');
+        spawnImpactRing(ball.x, ball.y, '#ffcc00', 32);
+        spawnDust(ball.x, ball.y, 10, '255, 255, 255');
+
+        if (gkAnimTag === 'catch_center') {
+            ball.postPhysics = false;
+            ball.spinSpeed = 0;
+            ball.y = Math.min(goalFloorY - ball.size, ball.y);
+        } else {
+            // Рикошет мяча от рук или ноги вратаря
+            ball.postPhysics = true;
+            const sideDir = (animEndX >= gkAnimStartX + gkWidth * 0.5) ? 1 : -1;
+            ball.vx = sideDir * (4.2 + Math.random() * 2.5);
+            ball.vy = -4.2 - Math.random() * 2.0;
+            ball.ay = 0.34;
+            ball.spinSpeed = -sideDir * 0.35;
+        }
+
         let saveText = "ВРАТАРЬ ПОТАЩИЛ МЯЧ!";
         if (gkAnimTag === 'catch_center') saveText = "ВРАТАРЬ ПОЙМАЛ МЯЧ!";
         else if (gkAnimTag.startsWith('foot_save_')) saveText = "ВРАТАРЬ ОТБИЛ НОГОЙ!";
         loseLife(saveText, true);
     } else if (shotOutcome === 'OFF_TARGET') {
+        ball.postPhysics = true;
+        ball.vx = (animEndX - animStartX) * 0.035;
+        ball.vy = -2.2;
+        ball.ay = 0.25;
         hapticNotify('error');
         loseLife("НЕ ПОПАЛ В СТВОР!", false);
     } else if (shotOutcome === 'MISS_BALL') {
+        ball.postPhysics = true;
+        ball.vx = (Math.random() - 0.5) * 1.8;
+        ball.vy = -3.8;
+        ball.ay = 0.35;
         hapticNotify('error');
         loseLife("НЕ ПОПАЛ ПО МЯЧУ!", false);
     }
@@ -1040,6 +1138,14 @@ function gameLoop(currentTime) {
 
     drawPortrait(currentTime);
 
+    // Hit-stop (краткая ударная микропауза для сочности контакта)
+    const inHitStop = hitStopTimer > 0;
+    if (inHitStop) {
+        hitStopTimer = Math.max(0, hitStopTimer - dt);
+    }
+    const simDt = inHitStop ? 0 : dt;
+    const simScale = simDt * 60;
+
     // Затухание Screen Shake
     let shakeOffsetX = 0;
     let shakeOffsetY = 0;
@@ -1054,7 +1160,7 @@ function gameLoop(currentTime) {
     footKickRight = Math.max(0, footKickRight - dt * 100);
 
     // Плавный возврат масштаба мяча (squash & stretch recovery)
-    const recovery = Math.min(1, 0.15 * frameScale);
+    const recovery = Math.min(1, 0.16 * simScale);
     ball.scaleX += (1 - ball.scaleX) * recovery;
     ball.scaleY += (1 - ball.scaleY) * recovery;
 
@@ -1160,28 +1266,36 @@ function gameLoop(currentTime) {
     let shadowScale = 1.0;
     let shadowAlpha = 0.4;
 
-    if (gameState === 'JUGGLING') {
+    if (gameState === 'JUGGLING' || gameState === 'AIMING' || gameState === 'SELECT_SHOT' || gameState === 'POWER') {
         const distToGround = Math.max(0, groundLevel - ball.y);
-        shadowScale = Math.max(0.3, 1 - distToGround / 350);
-        shadowAlpha = Math.max(0.1, 0.45 * shadowScale);
+        shadowScale = Math.max(0.32, 1 - distToGround / 360);
+        shadowAlpha = Math.max(0.12, 0.45 * shadowScale);
     } else if (gameState === 'RECEPTION') {
-        shadowY = ball.y + ball.size * 1.3;
-        shadowScale = ball.size / BALL_BASE_RADIUS;
-        shadowAlpha = 0.3;
+        const groundPlaneY = goalBounds.bottomY + (groundLevel - goalBounds.bottomY) * receptionProgress;
+        shadowY = groundPlaneY;
+        const heightAboveGround = Math.max(0, groundPlaneY - ball.y);
+        shadowScale = (ball.size / ballBaseRadius) * Math.max(0.45, 1 - heightAboveGround / 260);
+        shadowAlpha = 0.32;
     } else if (gameState === 'SHOT_ANIMATION') {
-        shadowY = goalBounds.bottomY - goalBounds.height * 0.08;
-        shadowScale = ball.size / BALL_BASE_RADIUS;
+        const t = Math.min(1, animProgress);
+        shadowY = groundLevel + (goalBounds.bottomY - goalBounds.height * 0.08 - groundLevel) * t;
+        const heightOff = Math.max(0, shadowY - ball.y);
+        shadowScale = (ball.size / ballBaseRadius) * Math.max(0.45, 1 - heightOff / 240);
+        shadowAlpha = 0.28;
+    } else if (gameState === 'RESULT') {
+        shadowY = shotOutcome === 'MISS_BALL' ? groundLevel : (goalBounds.bottomY - goalBounds.height * 0.08);
+        shadowScale = Math.max(0.35, ball.size / ballBaseRadius);
         shadowAlpha = 0.25;
     }
 
     ctx.save();
     ctx.fillStyle = 'rgba(0, 0, 0, ' + shadowAlpha + ')';
     ctx.beginPath();
-    ctx.ellipse(shadowX, shadowY, ball.size * shadowScale * 1.1, ball.size * shadowScale * 0.35, 0, 0, Math.PI * 2);
+    ctx.ellipse(shadowX, shadowY, ball.size * shadowScale * 1.15, ball.size * shadowScale * 0.36, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // 5. ЧАСТИЦЫ ПЫЛИ
+    // 5. ЧАСТИЦЫ ПЫЛИ И УДАРНЫЕ КОЛЬЦА
     for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.x += p.vx * frameScale;
@@ -1194,17 +1308,41 @@ function gameLoop(currentTime) {
             continue;
         }
 
-        ctx.fillStyle = 'rgba(180, 175, 160, ' + p.alpha + ')';
+        ctx.fillStyle = 'rgba(' + (p.color || '180, 175, 160') + ', ' + p.alpha + ')';
         ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
     }
 
-    if (gameState === 'RECEPTION') {
-        ball.y += ball.vy * frameScale;
-        ball.x = (canvas.width * 0.5) + Math.sin(ball.y * 0.05) * 15;
-        ball.size += ball.sizeSpeed * frameScale;
-        ball.rotation += 0.02 * frameScale;
+    for (let i = impactRings.length - 1; i >= 0; i--) {
+        const r = impactRings[i];
+        r.r += (r.maxR - r.r) * Math.min(1, 0.24 * frameScale) + 0.8 * frameScale;
+        r.alpha -= dt * 3.0;
+        if (r.alpha <= 0) {
+            impactRings.splice(i, 1);
+            continue;
+        }
+        ctx.save();
+        ctx.strokeStyle = r.color;
+        ctx.globalAlpha = Math.max(0, r.alpha);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(r.x, r.y, r.r, r.r * 0.45, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
 
-        cursor.pos += cursor.speed * cursor.direction * frameScale;
+    if (gameState === 'RECEPTION') {
+        receptionProgress = Math.min(1, receptionProgress + simDt * 0.34);
+        const easeOut = 1 - Math.pow(1 - receptionProgress, 2);
+        const lobArc = Math.sin(receptionProgress * Math.PI) * 58;
+        const hoverBounce = receptionProgress >= 1 ? Math.abs(Math.sin(currentTime * 0.006)) * 12 : 0;
+
+        ball.y = receptionStartY + (receptionTargetY - receptionStartY) * easeOut - lobArc - hoverBounce;
+        ball.x = (canvas.width * 0.5) + Math.sin(receptionProgress * Math.PI * 2) * 14;
+        ball.size = BALL_START_RADIUS + (ballBaseRadius - BALL_START_RADIUS) * easeOut;
+        ball.spinPhase = (ball.spinPhase + ball.spinSpeed * simScale) % BALL_SHEET_META.frameCount;
+        ball.rotation += 0.04 * simScale;
+
+        cursor.pos += cursor.speed * cursor.direction * simScale;
         if (cursor.pos >= 100) {
             cursor.pos = 100;
             cursor.direction = -1;
@@ -1214,34 +1352,42 @@ function gameLoop(currentTime) {
         }
         uiCursor.style.left = cursor.pos + "%";
 
-        timeLeft -= dt;
+        timeLeft -= simDt;
         uiTimer.innerText = Math.max(0, timeLeft).toFixed(1) + "s";
         uiTimer.style.color = timeLeft <= 3 ? "#ff3333" : "#ffcc00";
         if (timeLeft <= 0) loseLife("ВРЕМЯ ВЫШЛО!");
     }
 
     if (gameState === 'JUGGLING') {
-        ball.vy += ball.ay * frameScale;
-        ball.x += ball.vx * frameScale;
-        ball.y += ball.vy * frameScale;
-        ball.rotation += ball.vx * 0.04 * frameScale;
+        ball.vy += ball.ay * simScale;
+        ball.x += ball.vx * simScale;
+        ball.y += ball.vy * simScale;
+        ball.rotation += ball.vx * 0.045 * simScale;
+        ball.spinPhase = (ball.spinPhase + Math.abs(ball.spinSpeed) * simScale + BALL_SHEET_META.frameCount) % BALL_SHEET_META.frameCount;
+
+        if (!inHitStop && Math.hypot(ball.vx, ball.vy) > 4.2) {
+            ballTrail.push({ x: ball.x, y: ball.y, size: ball.size * 0.85, alpha: 0.25 });
+            if (ballTrail.length > 5) ballTrail.shift();
+        }
 
         if (ball.x < ball.size) {
             ball.x = ball.size;
-            ball.vx *= -0.8;
-            ball.scaleX = 0.8;
-            ball.scaleY = 1.25;
+            ball.vx *= -0.82;
+            ball.spinSpeed = -ball.spinSpeed;
+            ball.scaleX = 0.78;
+            ball.scaleY = 1.26;
         }
         if (ball.x > canvas.width - ball.size) {
             ball.x = canvas.width - ball.size;
-            ball.vx *= -0.8;
-            ball.scaleX = 0.8;
-            ball.scaleY = 1.25;
+            ball.vx *= -0.82;
+            ball.spinSpeed = -ball.spinSpeed;
+            ball.scaleX = 0.78;
+            ball.scaleY = 1.26;
         }
 
         if (ball.y - ball.size < ceilingLevel) {
             ball.y = ceilingLevel + ball.size;
-            if (ball.vy < 0) ball.vy *= -0.4;
+            if (ball.vy < 0) ball.vy *= -0.45;
         }
 
         // 6. НОГИ С ПОКАДРОВОЙ АНИМАЦИЕЙ ЧЕКАНКИ
@@ -1249,9 +1395,16 @@ function gameLoop(currentTime) {
 
         ctx.fillStyle = 'rgba(255, 0, 0, 0.35)';
         ctx.fillRect(0, groundLevel, canvas.width, 4);
-        if (ball.y + (ball.size * 0.5) > groundLevel) {
+        if (ball.y + (ball.size * 0.45) > groundLevel) {
             loseLife("МЯЧ УПАЛ НА ЗЕМЛЮ!");
         }
+    }
+
+    if (gameState === 'AIMING' || gameState === 'SELECT_SHOT' || gameState === 'POWER') {
+        // В фазах прицеливания и выбора удара мяч мягко парит и крутится (bullet-time)
+        ball.y = ball.hoverBaseY + Math.sin(currentTime * 0.0055) * 6;
+        ball.spinPhase = (ball.spinPhase + ball.spinSpeed * simScale) % BALL_SHEET_META.frameCount;
+        ball.rotation += 0.015 * simScale;
     }
 
     if (gameState === 'SELECT_SHOT' || gameState === 'POWER') {
@@ -1283,23 +1436,34 @@ function gameLoop(currentTime) {
     }
 
     if (gameState === 'SHOT_ANIMATION') {
-        const speedMultiplier = (0.015 + (selectedPower / 100) * 0.065) * frameScale;
-        ball.rotation += 0.25 * frameScale;
+        const speedMultiplier = (0.024 + (selectedPower / 100) * 0.056) * simScale;
+        ball.rotation += 0.22 * simScale;
+        ball.spinPhase = (ball.spinPhase + ball.spinSpeed * simScale) % BALL_SHEET_META.frameCount;
 
         if (shotOutcome === 'MISS_BALL') {
-            animProgress = Math.min(1, animProgress + 0.04 * frameScale);
-            ball.vy += ball.ay * frameScale;
-            ball.y += ball.vy * frameScale;
+            animProgress = Math.min(1, animProgress + 0.045 * simScale);
+            ball.vy += ball.ay * simScale;
+            ball.y += ball.vy * simScale;
             if (ball.y >= groundLevel) {
                 ball.y = groundLevel;
                 finishShot();
             }
         } else {
             animProgress += speedMultiplier;
-            const clampedProgress = Math.min(1, animProgress);
-            ball.x = animStartX + (animEndX - animStartX) * clampedProgress;
-            ball.y = animStartY + (animEndY - animStartY) * clampedProgress;
-            ball.size = BALL_BASE_RADIUS - (BALL_BASE_RADIUS - 9) * clampedProgress;
+            const t = Math.min(1, animProgress);
+            const easedT = 1 - Math.pow(1 - t, 1.6);
+            const arcOffset = Math.sin(t * Math.PI) * shotArcHeight;
+            const curveOffset = Math.sin(t * Math.PI) * shotCurveX;
+
+            ball.x = animStartX + (animEndX - animStartX) * easedT + curveOffset;
+            ball.y = animStartY + (animEndY - animStartY) * easedT - arcOffset;
+            const endSize = Math.round(ballBaseRadius * 0.38);
+            ball.size = ballBaseRadius - (ballBaseRadius - endSize) * easedT;
+
+            if (!inHitStop) {
+                ballTrail.push({ x: ball.x, y: ball.y, size: ball.size * 0.92, alpha: 0.42 });
+                if (ballTrail.length > 7) ballTrail.shift();
+            }
 
             if (animProgress >= 1) {
                 animProgress = 1;
@@ -1308,20 +1472,74 @@ function gameLoop(currentTime) {
         }
     }
 
-    // 7. ОТРИСОВКА МЯЧА С СОХРАНЕНИЕМ ПРОПОРЦИЙ, ВРАЩЕНИЕМ И SQUASH & STRETCH
+    if (gameState === 'RESULT' && ball.postPhysics) {
+        const floorY = shotOutcome === 'MISS_BALL'
+            ? groundLevel - ball.size * 0.5
+            : (goalBounds.bottomY - goalBounds.height * 0.08 - ball.size * 0.4);
+        ball.vy += ball.ay * simScale;
+        ball.x += ball.vx * simScale;
+        ball.y += ball.vy * simScale;
+        ball.rotation += ball.vx * 0.06 * simScale;
+        ball.spinPhase = (ball.spinPhase + Math.abs(ball.spinSpeed) * simScale) % BALL_SHEET_META.frameCount;
+
+        if (ball.y >= floorY) {
+            ball.y = floorY;
+            if (Math.abs(ball.vy) > 1.0) {
+                ball.vy *= -0.52;
+                ball.vx *= 0.78;
+                ball.scaleX = 1.24;
+                ball.scaleY = 0.78;
+            } else {
+                ball.vy = 0;
+                ball.vx *= 0.85;
+                ball.spinSpeed *= 0.85;
+            }
+        }
+    }
+
+    // Шлейф мяча (motion trail)
+    for (let i = ballTrail.length - 1; i >= 0; i--) {
+        const tr = ballTrail[i];
+        tr.alpha -= dt * 2.4;
+        if (tr.alpha <= 0) {
+            ballTrail.splice(i, 1);
+            continue;
+        }
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 224, 150, ' + (tr.alpha * 0.45) + ')';
+        ctx.beginPath();
+        ctx.arc(tr.x, tr.y, tr.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // 7. ОТРИСОВКА МЯЧА С 3D-ВРАЩЕНИЕМ (SPRITE SHEET), ПЕРСПЕКТИВОЙ И SQUASH & STRETCH
+    const juggleBoost = (gameState === 'JUGGLING') ? (1 + Math.max(0, -ball.vy) * 0.012) : 1;
+    const renderRadius = ball.size * juggleBoost;
+
     ctx.save();
     ctx.translate(ball.x, ball.y);
     ctx.rotate(ball.rotation);
     ctx.scale(ball.scaleX, ball.scaleY);
 
-    if (assets.ball.ready && assets.ball.img.naturalWidth) {
+    if (assets.ball_sheet.ready) {
+        const fw = BALL_SHEET_META.frameWidth;
+        const fh = BALL_SHEET_META.frameHeight;
+        const frameIdx = Math.floor(ball.spinPhase) % BALL_SHEET_META.frameCount;
+        const drawD = renderRadius * 2;
+        ctx.drawImage(
+            assets.ball_sheet.img,
+            frameIdx * fw, 0, fw, fh,
+            -renderRadius, -renderRadius, drawD, drawD
+        );
+    } else if (assets.ball.ready && assets.ball.img.naturalWidth) {
         const aspect = assets.ball.img.naturalHeight / assets.ball.img.naturalWidth;
-        const drawW = ball.size * 2;
+        const drawW = renderRadius * 2;
         const drawH = drawW * aspect;
         ctx.drawImage(assets.ball.img, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
     } else {
         ctx.beginPath();
-        ctx.arc(0, 0, ball.size, 0, Math.PI * 2);
+        ctx.arc(0, 0, renderRadius, 0, Math.PI * 2);
         ctx.fillStyle = '#fff';
         ctx.fill();
         ctx.strokeStyle = '#000';
