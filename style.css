@@ -36,30 +36,76 @@ body {
 /* Игровой интерфейс */
 #ui-layer {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    pointer-events: none; display: flex; flex-direction: column; align-items: center; padding-top: 15px; z-index: 10;
+    pointer-events: none; display: flex; flex-direction: column; align-items: center; padding-top: 12px; z-index: 10;
 }
 #top-bar {
-    display: flex; width: 95%; justify-content: space-between; align-items: flex-start; margin-bottom: auto;
+    display: flex; width: 95%; justify-content: space-between; align-items: flex-start;
 }
 
-/* Счетчик КОЗЁЛ */
-#kozel-board {
-    display: flex; gap: 4px; background: rgba(0, 0, 0, 0.5); padding: 8px; border-radius: 5px; border: 2px solid #444;
+/* Круглый портрет эмоций вратаря */
+#gk-portrait-box {
+    width: 62px; height: 62px; border-radius: 50%;
+    border: 3px solid #fff; overflow: hidden;
+    background: #2a3441;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.7);
+    display: flex; justify-content: center; align-items: center;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
 }
-.k-letter { font-size: 14px; color: rgba(255, 255, 255, 0.2); } /* Серая по умолчанию */
-.k-letter.active { color: #ff3333; text-shadow: 0 0 5px #ff0000; } /* Закрашивается красным */
+#gk-portrait-canvas {
+    width: 100%; height: 100%; image-rendering: pixelated; display: block;
+}
+#gk-portrait-box.mood-focused { background: #2a3441; border-color: #fff; }
+#gk-portrait-box.mood-nervous { background: #22354e; border-color: #66ccff; animation: portraitPulse 0.7s infinite alternate; }
+#gk-portrait-box.mood-angry   { background: #7a1414; border-color: #ff3333; animation: portraitShake 0.14s infinite; }
+#gk-portrait-box.mood-proud   { background: #234d28; border-color: #66ff66; }
+#gk-portrait-box.mood-laugh   { background: #5c3f0e; border-color: #ffcc00; animation: portraitBounce 0.26s infinite alternate; }
+
+@keyframes portraitShake {
+    0% { transform: translate(0, 0); }
+    25% { transform: translate(-2px, 1px); }
+    50% { transform: translate(2px, -1px); }
+    75% { transform: translate(-1px, -2px); }
+    100% { transform: translate(1px, 2px); }
+}
+@keyframes portraitBounce {
+    from { transform: translateY(0); }
+    to { transform: translateY(-2px); }
+}
+@keyframes portraitPulse {
+    from { box-shadow: 0 3px 0 rgba(0,0,0,0.7), 0 0 0 rgba(102,204,255,0); }
+    to { box-shadow: 0 3px 0 rgba(0,0,0,0.7), 0 0 10px rgba(102,204,255,0.7); }
+}
+
+/* Крупное табло КОЗЁЛ над воротами */
+#kozel-wrapper {
+    position: absolute; left: 50%; top: 82px; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    z-index: 15;
+}
+.kozel-label {
+    font-size: 7px; color: #ffcc00; letter-spacing: 1px; text-shadow: 1px 1px 0 #000;
+}
+#kozel-board {
+    display: flex; gap: 8px; background: rgba(0, 0, 0, 0.8);
+    padding: 7px 14px; border-radius: 7px; border: 3px solid #666;
+    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.65);
+}
+.k-letter { font-size: 20px; color: rgba(255, 255, 255, 0.2); transition: transform 0.15s ease, color 0.15s ease; }
+.k-letter.active { color: #ff3333; text-shadow: 0 0 8px #ff0000, 2px 2px 0 #400; }
+.k-letter.pop { transform: scale(1.35); }
 
 #stats-board {
     display: flex; flex-direction: column; gap: 5px; align-items: flex-end;
 }
 #lives-board, #respect-board {
-    background: rgba(0, 0, 0, 0.7); padding: 8px; border: 2px solid #555; border-radius: 5px; font-size: 10px;
+    background: rgba(0, 0, 0, 0.7); padding: 7px 8px; border: 2px solid #555; border-radius: 5px; font-size: 9px;
 }
 #respect-score { color: #00ff00; }
 
 /* Прочие игровые элементы */
 #timing-container {
-    width: 90%; max-width: 400px; background: rgba(0, 0, 0, 0.8); padding: 15px; border: 3px solid #fff; border-radius: 8px; margin-bottom: 20px; display: none; pointer-events: auto;
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    width: 90%; max-width: 400px; background: rgba(0, 0, 0, 0.85); padding: 14px; border: 3px solid #fff; border-radius: 8px; display: none; pointer-events: auto;
 }
 #timing-bar { position: relative; width: 100%; height: 30px; background: #333; border: 2px solid #555; overflow: hidden; }
 .timing-zone { position: absolute; height: 100%; top: 0; }
@@ -69,24 +115,57 @@ body {
 #timer { text-align: center; margin-top: 10px; font-size: 12px; color: #ffcc00; }
 
 #message {
-    font-size: 11px; color: #ffff00; text-align: center; background: rgba(0, 0, 0, 0.85); padding: 12px; margin-bottom: 20px; border: 2px solid #ffff00; border-radius: 5px; width: 92%;
+    position: absolute; left: 50%; top: 52%; transform: translateX(-50%);
+    font-size: 10px; line-height: 1.45; color: #ffff00; text-align: center;
+    background: rgba(0, 0, 0, 0.72); padding: 8px 12px;
+    border: 2px solid #ffff00; border-radius: 6px; width: 88%; max-width: 400px;
+    pointer-events: none; z-index: 20;
+    transition: opacity 0.16s ease;
+}
+#message.hidden { opacity: 0; }
+
+/* Крупная всплывающая буква при голе */
+#letter-popup {
+    position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%);
+    font-size: 82px; color: #ff3333;
+    text-shadow: 5px 5px 0 #fff, -3px -3px 0 #400, 0 0 26px rgba(255, 30, 30, 0.9);
+    pointer-events: none; z-index: 80;
+}
+#letter-popup.animate {
+    animation: bigLetterPop 0.34s cubic-bezier(0.2, 1.35, 0.4, 1) forwards;
+}
+@keyframes bigLetterPop {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(2.4) rotate(-8deg); }
+    65%  { opacity: 1; transform: translate(-50%, -50%) scale(0.95) rotate(2deg); }
+    100% { opacity: 1; transform: translate(-50%, -50%) scale(1.0) rotate(0deg); }
 }
 
 #juggling-ui {
-    position: absolute; bottom: 0; left: 0; width: 100%; height: 160px; display: none; pointer-events: auto; justify-content: space-between; padding: 0 20px; align-items: center;
+    position: absolute; bottom: 0; left: 0; width: 100%; height: 140px; display: none; pointer-events: auto; justify-content: space-between; padding: 0 20px 12px; align-items: center;
 }
-.foot-btn { width: 75px; height: 75px; border-radius: 50%; background: #ffcc00; border: 4px solid #fff; font-family: inherit; font-size: 22px; font-weight: bold; color: #333; display: flex; justify-content: center; align-items: center; }
-.action-btn { width: 110px; height: 110px; border-radius: 50%; background: #ff3333; border: 4px solid #fff; font-family: inherit; font-size: 12px; font-weight: bold; color: #fff; display: flex; justify-content: center; align-items: center; cursor: pointer; }
+.foot-btn {
+    width: 75px; height: 75px; border-radius: 50%; background: #ffcc00; border: 4px solid #fff;
+    font-family: inherit; font-size: 22px; font-weight: bold; color: #333;
+    display: flex; justify-content: center; align-items: center; cursor: pointer; touch-action: manipulation;
+}
+.foot-btn:active, .action-btn:active, .shot-btn:active { transform: scale(0.94); }
+.action-btn {
+    width: 104px; height: 104px; border-radius: 50%; background: #ff3333; border: 4px solid #fff;
+    font-family: inherit; font-size: 12px; font-weight: bold; color: #fff;
+    display: flex; justify-content: center; align-items: center; cursor: pointer; touch-action: manipulation;
+}
 
 #shot-menu {
-    position: absolute; bottom: 30px; background: rgba(0,0,0,0.95); border: 3px solid #fff; padding: 15px; border-radius: 10px; width: 90%; max-width: 400px; pointer-events: auto; text-align: center; z-index: 100;
+    position: absolute; bottom: 24px; background: rgba(0,0,0,0.95); border: 3px solid #fff; padding: 15px; border-radius: 10px; width: 90%; max-width: 400px; pointer-events: auto; text-align: center; z-index: 100;
 }
-.menu-title { font-size: 11px; margin-bottom: 10px; color: #ffcc00; }
+.menu-title { font-size: 10px; margin-bottom: 10px; color: #ffcc00; }
 .shot-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.shot-btn { background: #333; color: #fff; border: 2px solid #777; padding: 10px; font-family: inherit; font-size: 9px; border-radius: 5px; cursor: pointer; }
+.shot-btn { background: #333; color: #fff; border: 2px solid #777; padding: 10px 6px; font-family: inherit; font-size: 9px; border-radius: 5px; cursor: pointer; touch-action: manipulation; }
+.shot-btn:last-child { grid-column: 1 / -1; border-color: #ffcc00; color: #ffcc00; }
 
 #power-container {
-    position: absolute; right: 20px; top: 100px; width: 45px; height: 240px; background: rgba(0,0,0,0.85); border: 3px solid #fff; border-radius: 5px; padding: 5px; pointer-events: auto; display: flex; flex-direction: column; align-items: center; z-index: 100;
+    position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 54px; height: 220px; background: rgba(0,0,0,0.85); border: 3px solid #fff; border-radius: 5px; padding: 6px; pointer-events: auto; display: flex; flex-direction: column; align-items: center; z-index: 100;
 }
+#power-container .menu-title { font-size: 8px; margin-bottom: 6px; }
 #power-bar { position: relative; width: 100%; height: 100%; background: linear-gradient(to top, #4CAF50, #FFC107, #F44336); border: 1px solid #555; overflow: hidden; border-radius: 3px; }
 #power-cursor { position: absolute; width: 100%; height: 6px; background: #fff; left: 0; top: 0; }
