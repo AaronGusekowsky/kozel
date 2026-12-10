@@ -109,6 +109,8 @@ const FEET_SHEET_META = {
     }
 };
 
+const ASSET_VERSION = '21';
+
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
         assets[key].ready = true;
@@ -116,7 +118,7 @@ Object.keys(assets).forEach(key => {
             updateScreenMetrics();
         }
     };
-    assets[key].img.src = 'assets/' + key + '.png';
+    assets[key].img.src = 'assets/' + key + '.png?v=' + ASSET_VERSION;
 });
 
 const SHOT_CONFIG = {
@@ -849,7 +851,17 @@ function drawFeet(currentTime) {
 }
 
 function drawPortrait(currentTime) {
-    if (!assets.gk_portrait_sheet.ready) return;
+    if (!assets.gk_portrait_sheet.ready) {
+        if (assets.gk.ready) {
+            portraitCtx.clearRect(0, 0, portraitCanvas.width, portraitCanvas.height);
+            portraitCtx.drawImage(
+                assets.gk.img,
+                40, 0, Math.min(210, assets.gk.img.naturalWidth - 40), Math.min(210, assets.gk.img.naturalHeight),
+                0, 0, portraitCanvas.width, portraitCanvas.height
+            );
+        }
+        return;
+    }
     const tag = PORTRAIT_META.tags[gkPortraitMood] || PORTRAIT_META.tags.focused;
     const durs = tag.durations;
     const total = durs.reduce((a, b) => a + b, 0);
