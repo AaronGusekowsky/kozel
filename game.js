@@ -122,7 +122,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '26';
+const ASSET_VERSION = '27';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -321,7 +321,7 @@ function updateScreenMetrics() {
         goalWidth = goalHeight * goalAspect;
     }
 
-    const goalY = topHudReserve + Math.max(6, (availableHeight - goalHeight) * 0.22);
+    const goalY = topHudReserve + Math.max(8, (availableHeight - goalHeight) * 0.34);
     goalBounds = {
         x: (canvas.width - goalWidth) / 2,
         y: goalY,
@@ -917,8 +917,9 @@ function drawBackgroundCover(img, currentTime = 0) {
     const drawW = img.width * scale;
     const drawH = img.height * scale;
     const drawX = (canvas.width - drawW) * 0.5;
-    // Выравниваем линию двора (y=445 на bg.png) чуть ниже основания ворот для единого масштаба
-    const desiredDrawY = (goalBounds.bottomY + 10) - 445 * scale;
+    // Выравниваем земляную поляну двора (y=495 на bg.png) под линию основания штанг и ног вратаря
+    const goalGroundY = goalBounds.bottomY - goalBounds.height * 0.06;
+    const desiredDrawY = goalGroundY - 495 * scale;
     const drawY = Math.max(canvas.height - drawH, Math.min(0, desiredDrawY));
     ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
@@ -1136,7 +1137,16 @@ function gameLoop(currentTime) {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
-    // 2. ВОРОТА
+    // 2. ВОРОТА + ТЕНИ ПОД ШТАНГАМИ НА ЗЕМЛЕ
+    const goalGroundLine = goalBounds.bottomY - goalBounds.height * 0.06;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+    ctx.beginPath();
+    ctx.ellipse(goalBounds.x + goalBounds.width * 0.09, goalGroundLine, goalBounds.width * 0.07, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(goalBounds.x + goalBounds.width * 0.91, goalGroundLine, goalBounds.width * 0.07, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
     if (assets.goals.ready) {
         ctx.drawImage(assets.goals.img, goalBounds.x, goalBounds.y, goalBounds.width, goalBounds.height);
     } else {
@@ -1185,8 +1195,18 @@ function gameLoop(currentTime) {
     const isStanding = (activeTagName === 'idle');
     const gkBob = isStanding ? Math.abs(Math.sin(currentTime * 0.012)) * 2.5 : 0;
     const gkTilt = isStanding ? Math.max(-0.1, Math.min(0.1, gkVelocityX * 0.04)) : 0;
-    const gkFootLine = goalBounds.bottomY - goalBounds.height * 0.08;
+    const gkFootLine = goalBounds.bottomY - goalBounds.height * 0.06;
     const gkBaseY = gkFootLine - gkHeight + gkBob + gkJumpOffsetY;
+
+    // Тень под вратарём на земле (всегда остаётся на линии грунта, при прыжке сужается)
+    const gkAirLift = Math.max(0, -gkJumpOffsetY);
+    const gkShadowScale = Math.max(0.55, 1 - gkAirLift / 70);
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, ' + (0.42 * gkShadowScale).toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.ellipse(gkX + gkWidth * 0.5, gkFootLine, gkWidth * 0.52 * gkShadowScale, 4.5 * gkShadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
     ctx.save();
     ctx.translate(gkX + gkWidth * 0.5, gkBaseY + gkHeight);
