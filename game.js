@@ -62,6 +62,8 @@ const kozelSpans = [
 const assets = {
     bg: { img: new Image(), ready: false },
     bg_anim_sheet: { img: new Image(), ready: false },
+    menu_bg: { img: new Image(), ready: false },
+    menu_anim_sheet: { img: new Image(), ready: false },
     goals: { img: new Image(), ready: false },
     gk: { img: new Image(), ready: false },
     gk_sheet: { img: new Image(), ready: false },
@@ -124,7 +126,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '30';
+const ASSET_VERSION = '31';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -973,6 +975,144 @@ function processGameOver(isWin) {
     }
 }
 
+function drawMenuScene(currentTime) {
+    if (!assets.menu_bg.ready) {
+        if (assets.bg.ready) drawBackgroundCover(assets.bg.img, currentTime);
+        return;
+    }
+
+    const img = assets.menu_bg.img;
+    const scale = Math.max(canvas.width / img.width, canvas.height / img.height);
+    const drawW = img.width * scale;
+    const drawH = img.height * scale;
+    const drawX = (canvas.width - drawW) * 0.5;
+    // Держим центр пятиэтажки и подъезд открытыми над нижними кнопками меню
+    const desiredDrawY = (canvas.height - drawH) * 0.45;
+    const drawY = Math.max(canvas.height - drawH, Math.min(0, desiredDrawY));
+
+    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+
+    const t = currentTime * 0.001;
+    ctx.save();
+    ctx.translate(drawX, drawY);
+    ctx.scale(scale, scale);
+
+    // 1. Плывущие тёплые летние облака в небе
+    if (assets.menu_anim_sheet.ready) {
+        const fw = 32;
+        const fh = 32;
+        const clouds = [
+            { frame: 16, speed: 3.4, y: 8,  scale: 1.45, off: 28,  alpha: 0.88 },
+            { frame: 17, speed: 2.3, y: 24, scale: 1.25, off: 135, alpha: 0.78 }
+        ];
+        for (let i = 0; i < clouds.length; i++) {
+            const c = clouds[i];
+            const cw = fw * c.scale;
+            const ch = fh * c.scale;
+            const cx = ((c.off + t * c.speed) % (240 + cw)) - cw;
+            ctx.globalAlpha = c.alpha;
+            ctx.drawImage(assets.menu_anim_sheet.img, c.frame * fw, 0, fw, fh, Math.round(cx), c.y, cw, ch);
+        }
+        ctx.globalAlpha = 1;
+
+        // 2. Главная анимация: спуск мальчишки в полосатых спортивных штанах по лестнице (этажи 5->1 + выход из подъезда)
+        const cycleDur = 7.4;
+        const cyc = t % cycleDur;
+        const stairWinYs = [86, 126, 166, 206];
+        const segDur = 1.32;
+
+        if (cyc < segDur * 4) {
+            const floorIdx = Math.floor(cyc / segDur);
+            const prog = (cyc - floorIdx * segDur) / segDur;
+            const winY = stairWinYs[floorIdx];
+            const dirRight = (floorIdx % 2 === 0);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(109, winY, 22, 26);
+            ctx.clip();
+
+            const stepIdx = Math.floor(prog * 12) % 6;
+            const frameIdx = (dirRight ? 0 : 6) + stepIdx;
+            const sx = dirRight ? (96 + prog * 16) : (112 - prog * 16);
+            const sy = winY - 4 + prog * 9;
+            ctx.drawImage(assets.menu_anim_sheet.img, frameIdx * fw, 0, fw, fh, Math.round(sx), Math.round(sy), fw, fh);
+            ctx.restore();
+        } else {
+            // Выходит из открытого подъезда во двор с мячом под мышкой!
+            const exitProg = (cyc - segDur * 4) / (cycleDur - segDur * 4);
+            const walkPhase = Math.min(1, exitProg / 0.55);
+            const frameIdx = walkPhase < 1 ? (12 + (Math.floor(exitProg * 14) % 4)) : 15;
+            const bx = 104;
+            const by = Math.round(258 + walkPhase * 12);
+            const fadeAlpha = exitProg > 0.85 ? Math.max(0, (1 - exitProg) / 0.15) : 1;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(104, 255, 32, 48);
+            ctx.clip();
+            ctx.globalAlpha = fadeAlpha;
+            ctx.drawImage(assets.menu_anim_sheet.img, frameIdx * fw, 0, fw, fh, bx, by, fw, fh);
+            ctx.restore();
+        }
+
+        // Тонкие рамы и солнечные блики поверх окон лестничной площадки (эффект стекла)
+        const mutColor = '#342216';
+        for (let i = 0; i < stairWinYs.length; i++) {
+            const sy = stairWinYs[i];
+            ctx.fillStyle = 'rgba(255, 246, 200, 0.14)';
+            ctx.fillRect(109, sy, 22, 26);
+            ctx.fillStyle = 'rgba(255, 250, 224, 0.38)';
+            ctx.fillRect(111, sy + 3, 2, 1);
+            ctx.fillRect(112, sy + 2, 2, 1);
+            ctx.fillRect(111, sy + 6, 3, 1);
+            ctx.fillRect(113, sy + 4, 2, 1);
+            ctx.fillStyle = mutColor;
+            ctx.fillRect(119, sy, 2, 26);
+            ctx.fillRect(109, sy + 9, 22, 2);
+        }
+    }
+
+    // 3. Лёгкие тёплые солнечные лучи сверху слева и тополиный пух/листья
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 232, 160, 0.08)';
+    ctx.beginPath();
+    ctx.moveTo(28, 28);
+    ctx.lineTo(86, 28);
+    ctx.lineTo(192, 340);
+    ctx.lineTo(92, 340);
+    ctx.closePath();
+    ctx.fill();
+
+    // Две быстрые летние птички в небе
+    ctx.fillStyle = '#28201e';
+    for (let b = 0; b < 2; b++) {
+        const bx = ((t * (10 + b * 4) + b * 95) % 256) - 8;
+        const by = 18 + b * 14 + Math.sin(t * 2.5 + b) * 2.5;
+        const wing = Math.sin(t * 11 + b * 2) > 0 ? -1 : 1;
+        ctx.fillRect(Math.round(bx), Math.round(by), 2, 1);
+        ctx.fillRect(Math.round(bx - 1), Math.round(by + wing), 1, 1);
+        ctx.fillRect(Math.round(bx + 2), Math.round(by + wing), 1, 1);
+    }
+
+    // Летние пылинки/листочки, медленно парящие в луче солнца
+    for (let i = 0; i < 6; i++) {
+        const lt = (t * 0.14 + i * 0.17) % 1;
+        const mx = 42 + i * 28 + Math.sin(lt * 8 + i) * 9;
+        const my = 155 + lt * 165;
+        ctx.fillStyle = (i % 2 === 0) ? 'rgba(255, 244, 196, 0.72)' : 'rgba(142, 194, 78, 0.75)';
+        ctx.fillRect(Math.round(mx), Math.round(my), 2, 2);
+    }
+
+    // Движение хвоста рыжего кота на лавочке у подъезда
+    const tailWag = Math.round(Math.sin(t * 2.2) * 1.5);
+    ctx.fillStyle = '#da8438';
+    ctx.fillRect(173, 284 + (tailWag > 0 ? 0 : 1), 3, 1);
+    ctx.restore();
+
+    ctx.restore();
+}
+
 function drawBackgroundCover(img, currentTime = 0) {
     const coverScale = Math.max(canvas.width / img.width, canvas.height / img.height);
     const zoom = (canvas.width / canvas.height) > 0.75 ? 1.14 : 1.34;
@@ -1199,7 +1339,13 @@ function gameLoop(currentTime) {
     const frameScale = dt * 60;
     lastFrameTime = currentTime;
 
-    if (gameState === 'MENU' || gameState === 'GAMEOVER') {
+    if (gameState === 'MENU') {
+        drawMenuScene(currentTime);
+        requestAnimationFrame(gameLoop);
+        return;
+    }
+
+    if (gameState === 'GAMEOVER') {
         if (assets.bg.ready) {
             drawBackgroundCover(assets.bg.img, currentTime);
         } else {

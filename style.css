@@ -14,6 +14,43 @@ body {
     background: rgba(0, 0, 0, 0.85); z-index: 100;
     display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px;
 }
+#main-menu {
+    background: linear-gradient(
+        to bottom,
+        rgba(24, 16, 8, 0.22) 0%,
+        rgba(24, 16, 8, 0.0) 17%,
+        rgba(24, 16, 8, 0.0) 68%,
+        rgba(18, 12, 6, 0.72) 100%
+    );
+    justify-content: space-between;
+    padding: 16px 20px 14px;
+}
+.menu-header {
+    display: flex; flex-direction: column; align-items: center; margin-top: 2px;
+}
+.menu-header .game-title {
+    font-size: 32px; color: #ff3b30;
+    text-shadow: 3px 3px 0 #fff, -2px -2px 0 #2b1810, 0 4px 12px rgba(0, 0, 0, 0.45);
+    margin-bottom: 6px;
+}
+.menu-header .game-subtitle {
+    font-size: 10px; color: #ffe066;
+    text-shadow: 2px 2px 0 #2b1810;
+    margin-bottom: 0;
+}
+.menu-actions {
+    width: 100%; display: flex; flex-direction: column; align-items: center;
+}
+#main-menu .menu-btn {
+    max-width: 248px; padding: 9px 12px; margin-bottom: 7px; font-size: 10px;
+}
+#main-menu .menu-btn:last-child { margin-bottom: 0; }
+@media (max-height: 600px) {
+    #main-menu { padding: 10px 16px 12px; }
+    .menu-header .game-title { font-size: 24px; margin-bottom: 4px; }
+    .menu-header .game-subtitle { font-size: 8px; }
+    #main-menu .menu-btn { padding: 8px 12px; margin-bottom: 6px; font-size: 9px; max-width: 240px; }
+}
 .game-title { font-size: 32px; color: #ff3333; text-shadow: 4px 4px 0 #fff; margin-bottom: 10px; text-align: center; }
 .game-subtitle { font-size: 10px; color: #ffcc00; margin-bottom: 40px; text-align: center; line-height: 1.5; }
 .menu-btn {

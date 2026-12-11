@@ -6,7 +6,7 @@
     <title>Козёл: Дворовая Легенда</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=30">
+    <link rel="stylesheet" href="style.css?v=31">
 </head>
 <body>
     <div id="ui-layer" style="display: none;">
@@ -70,12 +70,16 @@
     </div>
 
     <div id="main-menu" class="fullscreen-overlay">
-        <h1 class="game-title">КОЗЁЛ</h1>
-        <p class="game-subtitle">Дворовая легенда</p>
-        <button id="btn-menu-start" class="menu-btn">НАЧАТЬ ИГРУ</button>
-        <button id="btn-menu-records" class="menu-btn">РЕКОРДЫ ДВОРА</button>
-        <button id="btn-menu-rules" class="menu-btn">ПРАВИЛА</button>
-        <button id="btn-menu-exit" class="menu-btn exit-btn">ВЫЙТИ</button>
+        <div class="menu-header">
+            <h1 class="game-title">КОЗЁЛ</h1>
+            <p class="game-subtitle">Дворовая легенда</p>
+        </div>
+        <div class="menu-actions">
+            <button id="btn-menu-start" class="menu-btn">НАЧАТЬ ИГРУ</button>
+            <button id="btn-menu-records" class="menu-btn">РЕКОРДЫ ДВОРА</button>
+            <button id="btn-menu-rules" class="menu-btn">ПРАВИЛА</button>
+            <button id="btn-menu-exit" class="menu-btn exit-btn">ВЫЙТИ</button>
+        </div>
     </div>
 
     <div id="game-over-screen" class="fullscreen-overlay" style="display: none;">
@@ -99,6 +103,6 @@
     </div>
 
     <canvas id="gameCanvas"></canvas>
-    <script src="game.js?v=30"></script>
+    <script src="game.js?v=31"></script>
 </body>
 </html>
