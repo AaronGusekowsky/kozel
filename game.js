@@ -40,6 +40,8 @@ portraitCtx.imageSmoothingEnabled = false;
 const uiLivesCount = document.getElementById('lives-count');
 const uiRespectScore = document.getElementById('respect-score');
 const uiJuggling = document.getElementById('juggling-ui');
+const btnLeft = document.getElementById('btn-left');
+const btnRight = document.getElementById('btn-right');
 const btnShoot = document.getElementById('btn-shoot');
 const shotMenu = document.getElementById('shot-menu');
 const powerContainer = document.getElementById('power-container');
@@ -122,7 +124,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '29';
+const ASSET_VERSION = '30';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -166,6 +168,9 @@ let impactRings = [];
 let floatingTexts = [];
 let footKickLeft = 0;
 let footKickRight = 0;
+let footCooldownUntil = { left: 0, right: 0 };
+const JUGGLE_WHIFF_COOLDOWN_MS = 175;
+const JUGGLE_CENTER_TOLERANCE = 16;
 let feetAnim = { tag: null, startTime: 0 };
 let gkAnimTag = 'idle';
 let gkPortraitMood = 'focused';
@@ -532,9 +537,28 @@ function startReception() {
     showMessage("ПРИЕМ!", "#fff");
 }
 
+function getJuggleZones() {
+    const playHeight = Math.max(120, groundLevel - ceilingLevel);
+    const minBelowGoal = goalBounds.bottomY + 8;
+    const desiredKneeTop = groundLevel - Math.min(200, Math.max(130, playHeight * 0.45));
+    const kneeTop = Math.min(groundLevel - 105, Math.max(minBelowGoal, desiredKneeTop));
+    const footTop = groundLevel - Math.min(110, Math.max(76, (groundLevel - kneeTop) * 0.58));
+    const idealTop = groundLevel - Math.min(54, Math.max(38, (groundLevel - kneeTop) * 0.30));
+    const dropY = groundLevel - ball.size * 0.45;
+    return { kneeTop, footTop, idealTop, dropY };
+}
+
+function resetFootCooldowns() {
+    footCooldownUntil.left = 0;
+    footCooldownUntil.right = 0;
+    btnLeft.classList.remove('cooldown');
+    btnRight.classList.remove('cooldown');
+}
+
 function startJuggling(isPerfect) {
     gameState = 'JUGGLING';
     jugglingCount = 0;
+    resetFootCooldowns();
     btnShoot.style.display = 'none';
     uiTimingContainer.style.display = 'none';
     uiJuggling.style.display = 'flex';
@@ -554,82 +578,119 @@ function startJuggling(isPerfect) {
     ball.size = ballBaseRadius;
     ball.y = ceilingLevel + playHeight * 0.45;
     ball.x = canvas.width * 0.5;
-    ball.vy = -Math.min(7.5, playHeight * 0.034);
-    ball.vx = (Math.random() - 0.5) * 3.5;
-    ball.ay = 0.34;
+    ball.vy = -Math.min(6.4, playHeight * 0.028);
+    ball.vx = (Math.random() - 0.5) * 3.8;
+    ball.ay = 0.24;
     ball.spinSpeed = 0.12;
     ball.scaleX = 0.82;
     ball.scaleY = 1.24;
     spawnImpactRing(ball.x, ball.y, '#ffcc00', 32);
 }
 
+function playFootAnimation(foot, isKnee) {
+    if (foot === 'left') {
+        footKickLeft = 24;
+        feetAnim.tag = isKnee ? 'knee_left' : 'foot_left';
+        feetAnim.startTime = performance.now();
+        spawnDust(canvas.width * 0.5 - 45, groundLevel + 10, isKnee ? 4 : 6);
+    } else {
+        footKickRight = 24;
+        feetAnim.tag = isKnee ? 'knee_right' : 'foot_right';
+        feetAnim.startTime = performance.now();
+        spawnDust(canvas.width * 0.5 + 45, groundLevel + 10, isKnee ? 4 : 6);
+    }
+}
+
 function hitBall(foot) {
     if (gameState !== 'JUGGLING' || ball.y >= groundLevel) return;
-    const playHeight = Math.max(120, groundLevel - ceilingLevel);
-    const kickCeiling = ceilingLevel + playHeight * 0.14;
-    if (ball.y < kickCeiling) return;
+    const now = performance.now();
+    if (now < footCooldownUntil[foot]) return;
 
+    const zones = getJuggleZones();
+    // 1. Окно контакта по высоте + нельзя бить по мячу, ещё быстро летящему вверх (убивает слепой спам)
+    if (ball.y < zones.kneeTop || ball.vy < -1.8) {
+        footCooldownUntil[foot] = now + JUGGLE_WHIFF_COOLDOWN_MS;
+        const whiffBtn = foot === 'left' ? btnLeft : btnRight;
+        whiffBtn.classList.add('cooldown');
+        playFootAnimation(foot, ball.y < zones.footTop);
+        const whiffX = canvas.width * 0.5 + (foot === 'left' ? -52 : 52);
+        const whiffText = (ball.vy < -1.8) ? "РАНО!" : "ВОЗДУХ!";
+        spawnFloatingText(whiffX, groundLevel - 46, whiffText, "#ff5555");
+        hapticImpact('light');
+        return;
+    }
+
+    // 2. Узкий центр (±16px) — если мяч ушёл левее или правее, нужно нажать именно ту ногу
     const centerX = canvas.width * 0.5;
     const diffX = ball.x - centerX;
-    const isCenter = Math.abs(diffX) <= 42;
+    const isCenter = Math.abs(diffX) <= JUGGLE_CENTER_TOLERANCE;
 
-    if (isCenter || (foot === 'left' && diffX < -42) || (foot === 'right' && diffX > 42)) {
-        // Высокий мяч отбивается коленом, низкий — прямой ногой (стопой)
-        const kneeThreshold = ceilingLevel + playHeight * 0.56;
-        const isKneeHit = ball.y < kneeThreshold;
+    if (isCenter || (foot === 'left' && diffX < -JUGGLE_CENTER_TOLERANCE) || (foot === 'right' && diffX > JUGGLE_CENTER_TOLERANCE)) {
+        const isKneeHit = ball.y < zones.footTop;
+        const isIdealHit = !isKneeHit && ball.y >= zones.idealTop;
 
-        respect += isKneeHit ? 15 : 10;
+        const pts = isIdealHit ? 25 : (isKneeHit ? 15 : 10);
+        respect += pts;
         jugglingCount++;
         updateUI();
 
-        const xPush = isKneeHit
-            ? (2.5 + Math.random() * 2.5)
-            : (3.5 + Math.random() * 3.5);
-        ball.vx = (foot === 'left') ? xPush : -xPush;
-        ball.ay = Math.min(0.55, ball.ay + 0.012);
-        ball.vy = isKneeHit
-            ? (-7.8 - Math.random() * 1.6)
-            : (-9.8 - Math.random() * 1.8);
-        ball.spinSpeed = (foot === 'left' ? 0.22 : -0.22) + (Math.random() - 0.5) * 0.08;
-
-        // Выразительный squash & stretch мяча + ударное кольцо
-        ball.scaleX = isKneeHit ? 1.26 : 1.38;
-        ball.scaleY = isKneeHit ? 0.76 : 0.64;
-        spawnImpactRing(ball.x, ball.y + ball.size * 0.35, isKneeHit ? '#00e5ff' : '#ffdd44', isKneeHit ? 28 : 34);
-
-        // Нога появляется только в момент нажатия кнопки набивания
-        if (foot === 'left') {
-            footKickLeft = 24;
-            feetAnim.tag = isKneeHit ? 'knee_left' : 'foot_left';
-            feetAnim.startTime = performance.now();
-            spawnDust(canvas.width * 0.5 - 45, groundLevel + 10, 6);
+        // 3. Живая физика отскока: ~32% отскок в ту же сторону / почти вертикально, ~68% кроссовер
+        const sameSideRoll = Math.random();
+        const sameSideChance = isIdealHit ? 0.24 : 0.34;
+        const crossDir = (foot === 'left') ? 1 : -1;
+        if (sameSideRoll < sameSideChance) {
+            const sameSidePush = 0.8 + Math.random() * 2.1;
+            ball.vx = -crossDir * sameSidePush;
         } else {
-            footKickRight = 24;
-            feetAnim.tag = isKneeHit ? 'knee_right' : 'foot_right';
-            feetAnim.startTime = performance.now();
-            spawnDust(canvas.width * 0.5 + 45, groundLevel + 10, 6);
+            const baseCross = isKneeHit ? (1.8 + Math.random() * 2.8) : (2.4 + Math.random() * 3.8);
+            const earlyWildness = (!isIdealHit && !isKneeHit && ball.y < zones.footTop + 26) ? 1.25 : 1.0;
+            ball.vx = crossDir * baseCross * earlyWildness;
         }
 
-        const hitLabel = isKneeHit ? "КОЛЕНО +15" : "СТОПА +10";
-        spawnFloatingText(ball.x, Math.max(ceilingLevel + 18, ball.y - ball.size - 8), hitLabel, isKneeHit ? "#00e5ff" : "#00ff00");
+        // Если мяч уже у самого края экрана и летит в стенку — чуть гасим импульс, чтобы не был хаотичным пинболом
+        if ((ball.x < ball.size * 1.8 && ball.vx < 0) || (ball.x > canvas.width - ball.size * 1.8 && ball.vx > 0)) {
+            ball.vx *= 0.65;
+        }
+
+        ball.ay = Math.min(0.38, ball.ay + 0.008);
+        ball.vy = isKneeHit
+            ? (-7.5 - Math.random() * 1.1)
+            : (isIdealHit ? (-9.5 - Math.random() * 1.0) : (-8.8 - Math.random() * 1.2));
+        ball.spinSpeed = (ball.vx >= 0 ? 0.18 : -0.18) + (Math.random() - 0.5) * 0.12;
+
+        ball.scaleX = isIdealHit ? 1.44 : (isKneeHit ? 1.24 : 1.36);
+        ball.scaleY = isIdealHit ? 0.58 : (isKneeHit ? 0.78 : 0.66);
+        const ringColor = isIdealHit ? '#ffd54f' : (isKneeHit ? '#00e5ff' : '#ffdd44');
+        spawnImpactRing(ball.x, ball.y + ball.size * 0.35, ringColor, isIdealHit ? 42 : (isKneeHit ? 28 : 34));
+
+        if (isIdealHit) {
+            hitStopTimer = 0.03;
+            addScreenShake(2.5);
+        }
+
+        playFootAnimation(foot, isKneeHit);
+
+        const hitLabel = isIdealHit ? "ИДЕАЛ! +25" : (isKneeHit ? "КОЛЕНО +15" : "СТОПА +10");
+        const hitColor = isIdealHit ? "#ffd54f" : (isKneeHit ? "#00e5ff" : "#00ff00");
+        spawnFloatingText(ball.x, Math.max(ceilingLevel + 18, ball.y - ball.size - 8), hitLabel, hitColor);
         if (jugglingCount >= 3) {
             btnShoot.style.display = 'flex';
             if (jugglingCount === 3) {
                 spawnFloatingText(canvas.width * 0.5, groundLevel - 34, "МОЖНО БИТЬ!", "#ffcc00");
             }
         }
-        hapticImpact(isKneeHit ? 'medium' : 'light');
+        hapticImpact(isIdealHit ? 'heavy' : (isKneeHit ? 'medium' : 'light'));
     } else {
         loseLife("НЕ ТУ НОГУ НАЖАЛ!");
     }
 }
 
-document.getElementById('btn-left').addEventListener('pointerdown', (e) => {
+btnLeft.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
     hideMessage();
     hitBall('left');
 });
-document.getElementById('btn-right').addEventListener('pointerdown', (e) => {
+btnRight.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
     hideMessage();
     hitBall('right');
@@ -875,6 +936,7 @@ function finishShot() {
 function loseLife(msg, keepGkPose = false) {
     lives--;
     updateUI();
+    resetFootCooldowns();
     gameState = 'RESULT';
     if (!keepGkPose) {
         gkAnimTag = pickTauntTag();
@@ -1379,6 +1441,9 @@ function gameLoop(currentTime) {
     }
 
     if (gameState === 'JUGGLING') {
+        btnLeft.classList.toggle('cooldown', currentTime < footCooldownUntil.left);
+        btnRight.classList.toggle('cooldown', currentTime < footCooldownUntil.right);
+
         ball.vy += ball.ay * simScale;
         ball.x += ball.vx * simScale;
         ball.y += ball.vy * simScale;
@@ -1410,10 +1475,56 @@ function gameLoop(currentTime) {
             if (ball.vy < 0) ball.vy *= -0.45;
         }
 
+        // Визуальные ориентиры окон удара (КОЛЕНО / СТОПА / ИДЕАЛ) + центральная ось Л|П
+        const zones = getJuggleZones();
+        const ballReady = ball.y >= zones.kneeTop && ball.vy >= -1.8;
+        const inKnee = ballReady && ball.y < zones.footTop;
+        const inFoot = ballReady && ball.y >= zones.footTop && ball.y < zones.idealTop;
+        const inIdeal = ballReady && ball.y >= zones.idealTop;
+
+        ctx.save();
+        // Подсветка активной полосы при входе мяча в окно удара
+        if (inIdeal) {
+            ctx.fillStyle = 'rgba(255, 213, 79, 0.16)';
+            ctx.fillRect(0, zones.idealTop, canvas.width, groundLevel - zones.idealTop);
+        } else if (inFoot) {
+            ctx.fillStyle = 'rgba(0, 255, 110, 0.11)';
+            ctx.fillRect(0, zones.footTop, canvas.width, zones.idealTop - zones.footTop);
+        } else if (inKnee) {
+            ctx.fillStyle = 'rgba(0, 229, 255, 0.11)';
+            ctx.fillRect(0, zones.kneeTop, canvas.width, zones.footTop - zones.kneeTop);
+        }
+
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 5]);
+        ctx.font = '8px "Press Start 2P", monospace';
+        ctx.textAlign = 'right';
+
+        ctx.strokeStyle = inKnee ? 'rgba(0, 229, 255, 0.75)' : 'rgba(0, 229, 255, 0.32)';
+        ctx.beginPath(); ctx.moveTo(0, zones.kneeTop); ctx.lineTo(canvas.width, zones.kneeTop); ctx.stroke();
+        ctx.fillStyle = inKnee ? 'rgba(0, 229, 255, 0.95)' : 'rgba(0, 229, 255, 0.55)';
+        ctx.fillText('КОЛЕНО', canvas.width - 8, zones.kneeTop + 12);
+
+        ctx.strokeStyle = inFoot ? 'rgba(102, 255, 136, 0.75)' : 'rgba(102, 255, 136, 0.34)';
+        ctx.beginPath(); ctx.moveTo(0, zones.footTop); ctx.lineTo(canvas.width, zones.footTop); ctx.stroke();
+        ctx.fillStyle = inFoot ? 'rgba(102, 255, 136, 0.95)' : 'rgba(102, 255, 136, 0.55)';
+        ctx.fillText('СТОПА', canvas.width - 8, zones.footTop + 12);
+
+        ctx.strokeStyle = inIdeal ? 'rgba(255, 213, 79, 0.85)' : 'rgba(255, 213, 79, 0.38)';
+        ctx.beginPath(); ctx.moveTo(0, zones.idealTop); ctx.lineTo(canvas.width, zones.idealTop); ctx.stroke();
+        ctx.fillStyle = inIdeal ? 'rgba(255, 213, 79, 0.98)' : 'rgba(255, 213, 79, 0.6)';
+        ctx.fillText('ИДЕАЛ', canvas.width - 8, zones.idealTop + 12);
+
+        // Тонкий разделитель Л/П в зоне удара
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath(); ctx.moveTo(canvas.width * 0.5, zones.kneeTop); ctx.lineTo(canvas.width * 0.5, groundLevel); ctx.stroke();
+        ctx.restore();
+
         // 6. НОГИ С ПОКАДРОВОЙ АНИМАЦИЕЙ ЧЕКАНКИ
         drawFeet(currentTime);
 
-        ctx.fillStyle = 'rgba(255, 0, 0, 0.35)';
+        ctx.fillStyle = 'rgba(255, 0, 0, 0.48)';
         ctx.fillRect(0, groundLevel, canvas.width, 4);
         if (ball.y + (ball.size * 0.45) > groundLevel) {
             loseLife("МЯЧ УПАЛ НА ЗЕМЛЮ!");
