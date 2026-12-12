@@ -127,7 +127,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '35';
+const ASSET_VERSION = '36';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
