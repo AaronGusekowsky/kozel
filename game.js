@@ -75,8 +75,8 @@ const assets = {
 };
 
 const BALL_SHEET_META = {
-    frameWidth: 80,
-    frameHeight: 80,
+    frameWidth: 48,
+    frameHeight: 48,
     frameCount: 6
 };
 
@@ -86,8 +86,8 @@ const BG_ANIM_META = {
 };
 
 const PORTRAIT_META = {
-    frameWidth: 64,
-    frameHeight: 64,
+    frameWidth: 96,
+    frameHeight: 96,
     tags: {
         focused: { from: 0, durations: [1800, 130, 650] },
         nervous: { from: 3, durations: [220, 220] },
@@ -127,7 +127,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '37';
+const ASSET_VERSION = '38';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
