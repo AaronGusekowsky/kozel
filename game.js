@@ -127,7 +127,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '34';
+const ASSET_VERSION = '35';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -1203,19 +1203,19 @@ function drawBackgroundCover(img, currentTime = 0) {
         ctx.fillRect(187, 302, 9, 10);
     }
 
-    // 3. Падающие с берёз листья
+    // 3. Падающие золотисто-зелёные листья с берёз на закате
     for (let i = 0; i < 6; i++) {
         const lt = (t * 0.18 + i * 0.19) % 1;
         const baseTreeX = (i % 2 === 0) ? 288 : 412;
         const lx = baseTreeX + Math.sin(lt * 7 + i * 1.7) * 16;
         const ly = 325 + lt * 105;
-        ctx.fillStyle = (i % 2 === 0) ? 'rgba(128, 144, 68, 0.85)' : 'rgba(176, 162, 76, 0.85)';
+        ctx.fillStyle = (i % 2 === 0) ? 'rgba(154, 178, 66, 0.88)' : 'rgba(228, 204, 96, 0.88)';
         ctx.fillRect(Math.round(lx), Math.round(ly), 3, 3);
     }
 
-    // 4. Лёгкие блики ветра на лужах (слева y~760 и справа y~922)
+    // 4. Лёгкие тёплые закатные блики на лужах (слева y~760 и справа y~922)
     const glint = Math.sin(t * 2.2) * 6;
-    ctx.fillStyle = 'rgba(180, 200, 214, 0.42)';
+    ctx.fillStyle = 'rgba(255, 232, 174, 0.52)';
     ctx.fillRect(Math.round(103 + glint), 760, 14, 2);
     ctx.fillRect(Math.round(522 - glint), 922, 16, 2);
 
