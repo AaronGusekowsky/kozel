@@ -127,7 +127,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '32';
+const ASSET_VERSION = '33';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -1057,20 +1057,20 @@ function drawMenuScene(currentTime) {
             ctx.restore();
         }
 
-        // Деревянные переплёты и солнечные блики поверх окон лестницы (ноги внутри за стеклом)
+        // Деревянные переплёты и закатные блики поверх окон лестницы (ноги внутри за стеклом)
         for (let i = 0; i < stairWinYs.length; i++) {
             const sy = stairWinYs[i];
-            ctx.fillStyle = 'rgba(255, 246, 200, 0.14)';
+            ctx.fillStyle = 'rgba(255, 224, 156, 0.14)';
             ctx.fillRect(259, sy, 54, 64);
-            ctx.fillStyle = 'rgba(255, 250, 224, 0.36)';
+            ctx.fillStyle = 'rgba(255, 242, 200, 0.38)';
             ctx.fillRect(263, sy + 7, 5, 2);
             ctx.fillRect(265, sy + 5, 5, 2);
             ctx.fillRect(263, sy + 14, 7, 2);
             ctx.fillRect(267, sy + 11, 5, 2);
-            ctx.fillStyle = '#3a2618';
+            ctx.fillStyle = '#242844';
             ctx.fillRect(285, sy, 3, 64);
             ctx.fillRect(259, sy + 22, 54, 3);
-            ctx.fillStyle = '#7c5030';
+            ctx.fillStyle = '#9c6e58';
             ctx.fillRect(285, sy, 1, 64);
             ctx.fillRect(259, sy + 22, 54, 1);
         }
@@ -1084,32 +1084,37 @@ function drawMenuScene(currentTime) {
         ctx.drawImage(assets.menu_babushkas_sheet.img, bFrame * bfw, 0, bfw, bfh, 344, 678, bfw, bfh);
     }
 
-    // 4. Летние солнечные лучи, птицы и парящий пух/листва
+    // 4. Предзакатные золотые лучи, свечение лампы в подъезде, птицы и парящий пух
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 234, 168, 0.08)';
+    ctx.fillStyle = 'rgba(255, 204, 128, 0.08)';
     ctx.beginPath();
-    ctx.moveTo(64, 64);
-    ctx.lineTo(190, 64);
-    ctx.lineTo(468, 860);
-    ctx.lineTo(220, 860);
+    ctx.moveTo(92, 92);
+    ctx.lineTo(192, 92);
+    ctx.lineTo(486, 940);
+    ctx.lineTo(205, 940);
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = '#261e1a';
-    for (let b = 0; b < 2; b++) {
-        const bx = ((t * (22 + b * 8) + b * 210) % 600) - 16;
-        const by = 46 + b * 32 + Math.sin(t * 2.5 + b) * 6;
+    // Мерцающий тёплый свет лампочки у открытого входа в подъезд
+    const lampPulse = 0.06 + 0.03 * Math.sin(t * 2.8);
+    ctx.fillStyle = 'rgba(255, 206, 118, ' + lampPulse.toFixed(3) + ')';
+    ctx.fillRect(274, 636, 24, 14);
+
+    ctx.fillStyle = '#222640';
+    for (let b = 0; b < 3; b++) {
+        const bx = ((t * (20 + b * 7) + b * 175) % 600) - 16;
+        const by = 46 + b * 28 + Math.sin(t * 2.5 + b) * 6;
         const wing = Math.sin(t * 11 + b * 2) > 0 ? -2 : 2;
         ctx.fillRect(Math.round(bx), Math.round(by), 4, 2);
         ctx.fillRect(Math.round(bx - 2), Math.round(by + wing), 2, 2);
         ctx.fillRect(Math.round(bx + 4), Math.round(by + wing), 2, 2);
     }
 
-    for (let i = 0; i < 8; i++) {
-        const lt = (t * 0.13 + i * 0.14) % 1;
-        const mx = 96 + i * 56 + Math.sin(lt * 8 + i) * 18;
-        const my = 360 + lt * 410;
-        ctx.fillStyle = (i % 2 === 0) ? 'rgba(255, 244, 196, 0.72)' : 'rgba(146, 196, 78, 0.76)';
+    for (let i = 0; i < 9; i++) {
+        const lt = (t * 0.12 + i * 0.12) % 1;
+        const mx = 84 + i * 52 + Math.sin(lt * 8 + i) * 18;
+        const my = 350 + lt * 430;
+        ctx.fillStyle = (i % 2 === 0) ? 'rgba(255, 232, 168, 0.78)' : 'rgba(228, 204, 96, 0.72)';
         ctx.fillRect(Math.round(mx), Math.round(my), 3, 3);
     }
     ctx.restore();
