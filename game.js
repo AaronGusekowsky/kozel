@@ -127,7 +127,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '36';
+const ASSET_VERSION = '37';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -172,7 +172,9 @@ let floatingTexts = [];
 let footKickLeft = 0;
 let footKickRight = 0;
 let footCooldownUntil = { left: 0, right: 0 };
-const JUGGLE_WHIFF_COOLDOWN_MS = 175;
+const JUGGLE_WHIFF_COOLDOWN_MS = 450;
+const JUGGLE_OTHER_FOOT_STUMBLE_MS = 220;
+const JUGGLE_MASH_PENALTY_MS = 260;
 const JUGGLE_CENTER_TOLERANCE = 16;
 let feetAnim = { tag: null, startTime: 0 };
 let gkAnimTag = 'idle';
@@ -556,6 +558,29 @@ function resetFootCooldowns() {
     footCooldownUntil.right = 0;
     btnLeft.classList.remove('cooldown');
     btnRight.classList.remove('cooldown');
+    btnLeft.textContent = 'Л';
+    btnRight.textContent = 'П';
+}
+
+function updateFootCooldownUI(now) {
+    const leftRem = footCooldownUntil.left - now;
+    const rightRem = footCooldownUntil.right - now;
+    if (leftRem > 0) {
+        if (!btnLeft.classList.contains('cooldown')) btnLeft.classList.add('cooldown');
+        const txt = (leftRem / 1000).toFixed(1);
+        if (btnLeft.textContent !== txt) btnLeft.textContent = txt;
+    } else {
+        if (btnLeft.classList.contains('cooldown')) btnLeft.classList.remove('cooldown');
+        if (btnLeft.textContent !== 'Л') btnLeft.textContent = 'Л';
+    }
+    if (rightRem > 0) {
+        if (!btnRight.classList.contains('cooldown')) btnRight.classList.add('cooldown');
+        const txt = (rightRem / 1000).toFixed(1);
+        if (btnRight.textContent !== txt) btnRight.textContent = txt;
+    } else {
+        if (btnRight.classList.contains('cooldown')) btnRight.classList.remove('cooldown');
+        if (btnRight.textContent !== 'П') btnRight.textContent = 'П';
+    }
 }
 
 function startJuggling(isPerfect) {
@@ -607,14 +632,20 @@ function playFootAnimation(foot, isKnee) {
 function hitBall(foot) {
     if (gameState !== 'JUGGLING' || ball.y >= groundLevel) return;
     const now = performance.now();
-    if (now < footCooldownUntil[foot]) return;
+    if (now < footCooldownUntil[foot]) {
+        // Защита от слепого спама: нажатие во время восстановления продлевает задержку
+        footCooldownUntil[foot] = Math.max(footCooldownUntil[foot], now + JUGGLE_MASH_PENALTY_MS);
+        updateFootCooldownUI(now);
+        return;
+    }
 
     const zones = getJuggleZones();
     // 1. Окно контакта по высоте + нельзя бить по мячу, ещё быстро летящему вверх (убивает слепой спам)
     if (ball.y < zones.kneeTop || ball.vy < -1.8) {
+        const otherFoot = foot === 'left' ? 'right' : 'left';
         footCooldownUntil[foot] = now + JUGGLE_WHIFF_COOLDOWN_MS;
-        const whiffBtn = foot === 'left' ? btnLeft : btnRight;
-        whiffBtn.classList.add('cooldown');
+        footCooldownUntil[otherFoot] = Math.max(footCooldownUntil[otherFoot], now + JUGGLE_OTHER_FOOT_STUMBLE_MS);
+        updateFootCooldownUI(now);
         playFootAnimation(foot, ball.y < zones.footTop);
         const whiffX = canvas.width * 0.5 + (foot === 'left' ? -52 : 52);
         const whiffText = (ball.vy < -1.8) ? "РАНО!" : "ВОЗДУХ!";
@@ -1596,8 +1627,7 @@ function gameLoop(currentTime) {
     }
 
     if (gameState === 'JUGGLING') {
-        btnLeft.classList.toggle('cooldown', currentTime < footCooldownUntil.left);
-        btnRight.classList.toggle('cooldown', currentTime < footCooldownUntil.right);
+        updateFootCooldownUI(performance.now());
 
         ball.vy += ball.ay * simScale;
         ball.x += ball.vx * simScale;

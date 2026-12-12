@@ -189,11 +189,11 @@ body {
     width: 75px; height: 75px; border-radius: 50%; background: #ffcc00; border: 4px solid #fff;
     font-family: inherit; font-size: 22px; font-weight: bold; color: #333;
     display: flex; justify-content: center; align-items: center; cursor: pointer; touch-action: manipulation;
-    transition: opacity 0.1s ease, background-color 0.1s ease, border-color 0.1s ease, transform 0.08s ease;
+    transition: opacity 0.08s ease, background-color 0.08s ease, border-color 0.08s ease, transform 0.08s ease;
 }
 .foot-btn.cooldown {
-    background: #552828; border-color: #ff4444; color: #ff8888;
-    opacity: 0.65; transform: scale(0.92);
+    background: #3d1818; border-color: #ff3333; color: #ff6666;
+    font-size: 13px; opacity: 0.72; transform: scale(0.88);
 }
 .foot-btn:active, .action-btn:active, .shot-btn:active { transform: scale(0.94); }
 .action-btn {
