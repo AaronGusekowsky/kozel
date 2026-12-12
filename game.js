@@ -127,7 +127,7 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '33';
+const ASSET_VERSION = '34';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -1016,10 +1016,10 @@ function drawMenuScene(currentTime) {
         }
         ctx.globalAlpha = 1;
 
-        // 2. Спуск мальчишки в полосатых штанах по лестнице (окна 5->4->3->2->1 + выход из подъезда)
+        // 2. Спуск мальчишки в полный рост по лестнице (окна 5->4->3->2->1 + выход из подъезда)
         const cycleDur = 7.4;
         const cyc = t % cycleDur;
-        const stairWinYs = [210, 316, 422, 528];
+        const stairWinYs = [216, 322, 428, 534];
         const segDur = 1.32;
 
         if (cyc < segDur * 4) {
@@ -1030,12 +1030,12 @@ function drawMenuScene(currentTime) {
 
             ctx.save();
             ctx.beginPath();
-            ctx.rect(259, winY, 54, 64);
+            ctx.rect(263, winY, 46, 70);
             ctx.clip();
 
             const stepIdx = Math.floor(prog * 12) % 6;
             const frameIdx = (dirRight ? 0 : 6) + stepIdx;
-            const sx = dirRight ? (234 + prog * 40) : (274 - prog * 40);
+            const sx = dirRight ? (238 + prog * 34) : (270 - prog * 34);
             const sy = winY - 2 + prog * 18;
             ctx.drawImage(assets.menu_anim_sheet.img, frameIdx * fw, 0, fw, fh, Math.round(sx), Math.round(sy), fw, fh);
             ctx.restore();
@@ -1045,34 +1045,34 @@ function drawMenuScene(currentTime) {
             const walkPhase = Math.min(1, exitProg / 0.55);
             const frameIdx = walkPhase < 1 ? (12 + (Math.floor(exitProg * 14) % 4)) : 15;
             const bx = 254;
-            const by = Math.round(666 + walkPhase * 24);
+            const by = Math.round(672 + walkPhase * 22);
             const fadeAlpha = exitProg > 0.85 ? Math.max(0, (1 - exitProg) / 0.15) : 1;
 
             ctx.save();
             ctx.beginPath();
-            ctx.rect(254, 638, 64, 114);
+            ctx.rect(260, 644, 52, 112);
             ctx.clip();
             ctx.globalAlpha = fadeAlpha;
             ctx.drawImage(assets.menu_anim_sheet.img, frameIdx * fw, 0, fw, fh, bx, by, fw, fh);
             ctx.restore();
         }
 
-        // Деревянные переплёты и закатные блики поверх окон лестницы (ноги внутри за стеклом)
+        // Белые советские деревянные переплёты и закатные блики поверх окон лестницы
         for (let i = 0; i < stairWinYs.length; i++) {
             const sy = stairWinYs[i];
             ctx.fillStyle = 'rgba(255, 224, 156, 0.14)';
-            ctx.fillRect(259, sy, 54, 64);
+            ctx.fillRect(263, sy, 46, 70);
             ctx.fillStyle = 'rgba(255, 242, 200, 0.38)';
-            ctx.fillRect(263, sy + 7, 5, 2);
-            ctx.fillRect(265, sy + 5, 5, 2);
-            ctx.fillRect(263, sy + 14, 7, 2);
-            ctx.fillRect(267, sy + 11, 5, 2);
-            ctx.fillStyle = '#242844';
-            ctx.fillRect(285, sy, 3, 64);
-            ctx.fillRect(259, sy + 22, 54, 3);
-            ctx.fillStyle = '#9c6e58';
-            ctx.fillRect(285, sy, 1, 64);
-            ctx.fillRect(259, sy + 22, 54, 1);
+            ctx.fillRect(267, sy + 7, 5, 2);
+            ctx.fillRect(269, sy + 5, 5, 2);
+            ctx.fillRect(267, sy + 14, 7, 2);
+            ctx.fillRect(271, sy + 11, 5, 2);
+            ctx.fillStyle = '#c6b2a8';
+            ctx.fillRect(285, sy, 3, 70);
+            ctx.fillRect(263, sy + 22, 46, 3);
+            ctx.fillStyle = '#f4e0c0';
+            ctx.fillRect(285, sy, 1, 70);
+            ctx.fillRect(263, sy + 22, 46, 1);
         }
     }
 
