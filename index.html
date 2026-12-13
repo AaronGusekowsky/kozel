@@ -6,103 +6,114 @@
     <title>Козёл: Дворовая Легенда</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=38">
+    <link rel="stylesheet" href="style.css?v=39">
 </head>
 <body>
-    <div id="ui-layer" style="display: none;">
-        <div id="top-bar">
-            <div id="gk-portrait-box" class="mood-focused">
-                <canvas id="gk-portrait-canvas" width="96" height="96"></canvas>
+    <div id="game-stage">
+        <div id="ui-layer" style="display: none;">
+            <div id="top-bar">
+                <div id="gk-portrait-box" class="mood-focused">
+                    <canvas id="gk-portrait-canvas" width="96" height="96"></canvas>
+                </div>
+                <div id="stats-board">
+                    <div class="hud-top-row">
+                        <div id="lives-board" aria-label="Попытки">
+                            <span id="lives-count"></span>
+                        </div>
+                        <button id="btn-sound-toggle" class="pixel-icon-btn" type="button" title="Звук" aria-label="Звук"></button>
+                    </div>
+                    <div id="respect-board">УВАЖУХА: <span id="respect-score">0</span></div>
+                </div>
             </div>
-            <div id="stats-board">
-                <div id="lives-board">ЖИЗНИ: <span id="lives-count">❤️❤️❤️</span></div>
-                <div id="respect-board">РЕСПЕКТ: <span id="respect-score">0</span></div>
+
+            <div id="kozel-wrapper">
+                <div id="kozel-board">
+                    <span class="k-letter" id="k-0">К</span>
+                    <span class="k-letter" id="k-1">О</span>
+                    <span class="k-letter" id="k-2">З</span>
+                    <span class="k-letter" id="k-3">Ё</span>
+                    <span class="k-letter" id="k-4">Л</span>
+                </div>
+                <div id="message">ПРИГОТОВЬСЯ!</div>
+            </div>
+
+            <div id="letter-popup" style="display: none;">К</div>
+
+            <div id="timing-container">
+                <div class="timing-caption">ЛОВИ ПАС В ЗЕЛЁНУЮ ЗОНУ!</div>
+                <div id="timing-bar">
+                    <div id="timing-segments"></div>
+                    <div id="timing-cursor"></div>
+                </div>
+                <div id="timer">10.0s</div>
+            </div>
+
+            <div id="juggling-ui">
+                <button id="btn-left" class="foot-btn" type="button">Л</button>
+                <button id="btn-shoot" class="action-btn" type="button" style="display: none;">УДАР!</button>
+                <button id="btn-right" class="foot-btn" type="button">П</button>
+            </div>
+
+            <div id="shot-menu" style="display: none;">
+                <div class="menu-title">ЧЕМ БЬЁМ?</div>
+                <div class="shot-options">
+                    <button class="shot-btn" type="button" data-type="toe" data-cost="1">Пыр (1)</button>
+                    <button class="shot-btn" type="button" data-type="instep" data-cost="1">Щёчка (1)</button>
+                    <button class="shot-btn" type="button" data-type="head" data-cost="2">Голова (2)</button>
+                    <button class="shot-btn" type="button" data-type="knee" data-cost="3">Колено (3)</button>
+                    <button class="shot-btn" type="button" data-type="scissors" data-cost="5">Ножницы (5)</button>
+                </div>
+            </div>
+
+            <div id="power-container" style="display: none;">
+                <div class="menu-title">СИЛА</div>
+                <div id="power-bar">
+                    <div id="power-segments"></div>
+                    <div id="power-cursor"></div>
+                </div>
             </div>
         </div>
 
-        <div id="kozel-wrapper">
-            <div id="kozel-board">
-                <span class="k-letter" id="k-0">К</span>
-                <span class="k-letter" id="k-1">О</span>
-                <span class="k-letter" id="k-2">З</span>
-                <span class="k-letter" id="k-3">Ё</span>
-                <span class="k-letter" id="k-4">Л</span>
+        <div id="main-menu" class="fullscreen-overlay">
+            <div class="menu-header">
+                <h1 class="game-title">КОЗЁЛ</h1>
+                <p class="game-subtitle">Дворовая легенда</p>
+            </div>
+            <div class="menu-actions">
+                <button id="btn-menu-start" class="menu-btn primary-btn" type="button">ВЫЙТИ ВО ДВОР</button>
+                <div class="menu-secondary-row">
+                    <button id="btn-menu-records" class="menu-btn secondary-btn" type="button">РЕКОРДЫ</button>
+                    <button id="btn-menu-rules" class="menu-btn secondary-btn" type="button">ПРАВИЛА</button>
+                    <button id="btn-menu-exit" class="menu-btn exit-btn" type="button">ВЫЙТИ</button>
+                </div>
             </div>
         </div>
 
-        <div id="message">ПРИГОТОВЬСЯ!</div>
-
-        <div id="letter-popup" style="display: none;">К</div>
-
-        <div id="timing-container">
-            <div id="timing-bar">
-                <div id="timing-target-yellow-left" class="timing-zone yellow"></div>
-                <div id="timing-target-green" class="timing-zone green"></div>
-                <div id="timing-target-yellow-right" class="timing-zone yellow"></div>
-                <div id="timing-cursor"></div>
-            </div>
-            <div id="timer">10.0s</div>
-        </div>
-        
-        <div id="juggling-ui">
-            <button id="btn-left" class="foot-btn">Л</button>
-            <button id="btn-shoot" class="action-btn" style="display: none;">УДАР!</button>
-            <button id="btn-right" class="foot-btn">П</button>
-        </div>
-
-        <div id="shot-menu" style="display: none;">
-            <div class="menu-title">ВЫБЕРИ ТИП УДАРА:</div>
-            <div class="shot-options">
-                <button class="shot-btn" data-type="toe" data-cost="1">Пыр (1 буква)</button>
-                <button class="shot-btn" data-type="instep" data-cost="1">Щечка (1 буква)</button>
-                <button class="shot-btn" data-type="head" data-cost="2">Голова (2 буквы)</button>
-                <button class="shot-btn" data-type="knee" data-cost="3">Колено (3 буквы)</button>
-                <button class="shot-btn" data-type="scissors" data-cost="5">Ножницы (5 букв)</button>
+        <div id="game-over-screen" class="fullscreen-overlay" style="display: none;">
+            <div class="gameover-card">
+                <h2 id="end-title" class="game-title">ИГРА ОКОНЧЕНА</h2>
+                <p id="end-rank" class="end-rank"></p>
+                <p id="end-desc" class="game-subtitle">...</p>
+                <button id="btn-end-retry" class="menu-btn primary-btn" type="button">ЕЩЁ РАЗ</button>
+                <button id="btn-end-home" class="menu-btn secondary-btn" type="button">К ПОДЪЕЗДУ</button>
             </div>
         </div>
 
-        <div id="power-container" style="display: none;">
-            <div class="menu-title">СИЛА</div>
-            <div id="power-bar">
-                <div id="power-cursor"></div>
-            </div>
+        <div id="modal-rules" class="modal" style="display: none;">
+            <h3>ПРАВИЛА ДВОРА</h3>
+            <p>1. Поймай пас в зелёной зоне.<br><br>2. Чекань кнопками Л и П (минимум 3 раза), следи за высотой у краёв.<br><br>3. Жми УДАР, выбери угол ворот, удар и силу.<br><br>4. Набей вратарю К-О-З-Ё-Л, пока не стемнело!</p>
+            <button class="menu-btn primary-btn btn-close-modal" type="button">ПОНЯТНО</button>
         </div>
+
+        <div id="modal-records" class="modal" style="display: none;">
+            <h3>ДОСКА ПОЧЁТА</h3>
+            <p>Макс. уважуха: <span id="rec-respect">0</span></p>
+            <p>Лучшее время: <span id="rec-time">--</span> сек</p>
+            <button class="menu-btn primary-btn btn-close-modal" type="button">ЗАКРЫТЬ</button>
+        </div>
+
+        <canvas id="gameCanvas"></canvas>
     </div>
-
-    <div id="main-menu" class="fullscreen-overlay">
-        <div class="menu-header">
-            <h1 class="game-title">КОЗЁЛ</h1>
-            <p class="game-subtitle">Дворовая легенда</p>
-        </div>
-        <div class="menu-actions">
-            <button id="btn-menu-start" class="menu-btn">НАЧАТЬ ИГРУ</button>
-            <button id="btn-menu-records" class="menu-btn">РЕКОРДЫ ДВОРА</button>
-            <button id="btn-menu-rules" class="menu-btn">ПРАВИЛА</button>
-            <button id="btn-menu-exit" class="menu-btn exit-btn">ВЫЙТИ</button>
-        </div>
-    </div>
-
-    <div id="game-over-screen" class="fullscreen-overlay" style="display: none;">
-        <h2 id="end-title" class="game-title">ИГРА ОКОНЧЕНА</h2>
-        <p id="end-desc" class="game-subtitle">...</p>
-        <button id="btn-end-retry" class="menu-btn">ПОПРОБОВАТЬ СНОВА</button>
-        <button id="btn-end-home" class="menu-btn">УЙТИ ДОМОЙ</button>
-    </div>
-
-    <div id="modal-rules" class="modal" style="display: none;">
-        <h3>ПРАВИЛА</h3>
-        <p>1. Поймай мяч в зеленой/желтой зоне шкалы.<br><br>2. Начекань мяч левой (Л) и правой (П) ногой, чтобы не упал на красную черту.<br><br>3. Сделав минимум 3 набивки, нажми УДАР, выбери точку на воротах, тип удара и силу.<br><br>4. Забивай голы! Вратарь получает буквы К-О-З-Ё-Л. Собрал слово — ты победил!</p>
-        <button class="menu-btn btn-close-modal">ПОНЯТНО</button>
-    </div>
-    
-    <div id="modal-records" class="modal" style="display: none;">
-        <h3>РЕКОРДЫ ДВОРА</h3>
-        <p>Макс. респект: <span id="rec-respect">0</span></p>
-        <p>Лучшее время победы: <span id="rec-time">--</span> сек</p>
-        <button class="menu-btn btn-close-modal">ЗАКРЫТЬ</button>
-    </div>
-
-    <canvas id="gameCanvas"></canvas>
-    <script src="game.js?v=38"></script>
+    <script src="game.js?v=39"></script>
 </body>
 </html>
