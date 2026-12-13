@@ -374,7 +374,7 @@ const MENU_HERO_META = {
     }
 };
 
-const ASSET_VERSION = '41';
+const ASSET_VERSION = '42';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -401,8 +401,8 @@ const GAME_SCALE = 2;
 let ballBaseRadius = 32;
 const BALL_START_RADIUS = 12;
 
-let gkWidth = 68;
-let gkHeight = 104;
+let gkWidth = 102;
+let gkHeight = 156;
 let gkX = 0;
 let gkAnimStartX = 0;
 let gkAnimEndX = 0;
@@ -410,7 +410,7 @@ let gkVelocityX = 0;
 
 let groundLevel = 838;
 let ceilingLevel = 276;
-let goalBounds = { x: 168, y: 276, width: 240, height: 148, bottomY: 424 };
+let goalBounds = { x: 118, y: 318, width: 340, height: 226, bottomY: 544 };
 
 let screenShake = 0;
 let hitStopTimer = 0;
@@ -491,9 +491,9 @@ function addScreenShake(amount) {
 }
 
 function getGoalInnerBounds() {
-    const insetX = goalBounds.width * 0.115;
-    const insetTop = goalBounds.height * 0.135;
-    const insetBottom = goalBounds.height * 0.12;
+    const insetX = goalBounds.width * 0.095;
+    const insetTop = goalBounds.height * 0.11;
+    const insetBottom = goalBounds.height * 0.105;
     return {
         minX: goalBounds.x + insetX,
         maxX: goalBounds.x + goalBounds.width - insetX,
@@ -548,11 +548,11 @@ function updateScreenMetrics() {
     groundLevel = canvas.height - (isCompact ? 160 : 186);
     ceilingLevel = topHudReserve;
 
-    // Ворота 2x от 120x74 -> 240x148
-    const goalW = 120 * GAME_SCALE;
-    const goalH = 74 * GAME_SCALE;
-    const availableH = Math.max(180, groundLevel - topHudReserve - 32);
-    const goalY = Math.round(topHudReserve + Math.max(8, (availableH - goalH) * 0.22));
+    // Ворота HD 340x226 (или масштаб под загруженный ассет)
+    const goalW = assets.goals.ready ? assets.goals.img.width : 340;
+    const goalH = assets.goals.ready ? assets.goals.img.height : 226;
+    const availableH = Math.max(240, groundLevel - topHudReserve - 32);
+    const goalY = Math.round(topHudReserve + Math.max(12, (availableH - goalH) * 0.14));
 
     goalBounds = {
         x: Math.round((VIRTUAL_W - goalW) * 0.5),
@@ -562,12 +562,13 @@ function updateScreenMetrics() {
         bottomY: goalY + goalH
     };
 
-    // Вратарь 2x от 80x52 (ширина корпуса 34*2 = 68px)
-    gkHeight = 52 * GAME_SCALE;
-    gkWidth = 34 * GAME_SCALE;
+    // Вратарь 3x от 80x52 -> 240x156 (ширина корпуса 34*3 = 102px, 69% от высоты ворот)
+    const gkScale = 3;
+    gkHeight = 52 * gkScale;
+    gkWidth = 34 * gkScale;
 
-    const minGkX = goalBounds.x + 24;
-    const maxGkX = goalBounds.x + goalBounds.width - 24 - gkWidth;
+    const minGkX = goalBounds.x + 28;
+    const maxGkX = goalBounds.x + goalBounds.width - 28 - gkWidth;
     if (gkX < minGkX || gkX > maxGkX || gkX === 0) {
         gkX = Math.round(goalBounds.x + (goalBounds.width - gkWidth) * 0.5);
     }
@@ -1311,14 +1312,15 @@ function drawMenuScene(currentTime) {
 }
 
 function drawBackgroundCover(img, currentTime = 0) {
-    // 2x отрисовка фона двора 240x520 (или 1:1 для 540x960); поляна y=246 стыкуется с линией ног вратаря
-    const isNative540 = img.width >= VIRTUAL_W;
-    const scale = isNative540 ? 1 : GAME_SCALE;
+    // 1:1 отрисовка 576x1024 фона двора (с поддержкой fallback 240x520 в 2x)
+    const isNative = img.width >= VIRTUAL_W;
+    const scale = isNative ? 1 : GAME_SCALE;
     const drawW = img.width * scale;
     const drawH = img.height * scale;
     const bgX = Math.round((VIRTUAL_W - drawW) * 0.5);
-    const goalGroundY = goalBounds.bottomY - 12;
-    const drawY = Math.max(canvas.height - drawH, Math.min(0, Math.round(goalGroundY - 246 * scale)));
+    const drawY = isNative
+        ? Math.round((canvas.height - drawH) * 0.5)
+        : Math.max(canvas.height - drawH, Math.min(0, Math.round((goalBounds.bottomY - 12) - 246 * scale)));
 
     if (bgX > 0) {
         ctx.fillStyle = '#2b2436';
@@ -1329,6 +1331,73 @@ function drawBackgroundCover(img, currentTime = 0) {
     ctx.drawImage(img, bgX, drawY, drawW, drawH);
 
     const t = currentTime * 0.001;
+
+    if (isNative) {
+        ctx.save();
+        ctx.translate(bgX, drawY);
+
+        // 1. Прогрессия заката по буквам К-О-З-Ё-Л: мягко зажигаются реальные окна домов
+        const extraLit = [
+            { min: 1, x: 528, y: 218, w: 30, h: 24 },
+            { min: 2, x: 168, y: 332, w: 22, h: 26 },
+            { min: 2, x: 516, y: 288, w: 42, h: 28 },
+            { min: 3, x: 64,  y: 288, w: 18, h: 22 },
+            { min: 3, x: 242, y: 308, w: 22, h: 26 },
+            { min: 4, x: 516, y: 348, w: 38, h: 26 },
+            { min: 4, x: 96,  y: 348, w: 22, h: 24 }
+        ];
+        for (let i = 0; i < extraLit.length; i++) {
+            const w = extraLit[i];
+            if (kozelLetters >= w.min) {
+                ctx.fillStyle = 'rgba(244, 184, 112, 0.42)';
+                ctx.fillRect(w.x, w.y, w.w, w.h);
+            }
+        }
+
+        // Мерцающий ЭЛТ-телевизор в окне правого дома
+        const tvAlpha = 0.20 + 0.16 * Math.sin(t * 7.5) * Math.cos(t * 3.1);
+        ctx.fillStyle = 'rgba(140, 218, 255, ' + Math.max(0.08, tvAlpha).toFixed(2) + ')';
+        ctx.fillRect(528, 288, 28, 26);
+
+        // 2. Мигание фар ВАЗ-2109 при автосигнализации
+        if (currentTime < carAlarmBlinkUntil && Math.floor(currentTime / 180) % 2 === 0) {
+            ctx.fillStyle = 'rgba(255, 224, 132, 0.92)';
+            ctx.fillRect(259, 428, 8, 5);
+            ctx.fillRect(292, 427, 8, 5);
+        }
+
+        // 3. Мама зовёт из окна (lives === 1)
+        if (lives === 1 && gameState !== 'MENU' && gameState !== 'GAMEOVER') {
+            ctx.fillStyle = 'rgba(244, 188, 124, 0.55)';
+            ctx.fillRect(116, 264, 26, 22);
+            ctx.fillStyle = '#201824';
+            ctx.fillRect(126, 270, 6, 6);
+            ctx.fillRect(123, 276, 12, 10);
+            if (gameState === 'RECEPTION' || gameState === 'AIMING') {
+                ctx.fillStyle = '#201824';
+                ctx.fillRect(46, 232, 174, 24);
+                ctx.strokeStyle = '#e8a848';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(47, 233, 172, 22);
+                ctx.fillStyle = '#f4e0c0';
+                ctx.font = '10px "Press Start 2P", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('СЫНОК, ДОМОЙ!', 133, 249);
+            }
+        }
+
+        // 4. Сумеречное затемнение двора по буквам К-О-З-Ё-Л
+        const duskAlphas = [0, 0.05, 0.12, 0.20, 0.30, 0.38];
+        const duskA = duskAlphas[Math.min(5, kozelLetters)] || 0;
+        if (duskA > 0) {
+            ctx.fillStyle = 'rgba(22, 16, 44, ' + duskA.toFixed(2) + ')';
+            ctx.fillRect(0, 0, VIRTUAL_W, canvas.height);
+        }
+
+        ctx.restore();
+        return;
+    }
+
     ctx.save();
     ctx.translate(bgX, drawY);
     if (scale !== 1) ctx.scale(scale, scale);
@@ -1657,20 +1726,21 @@ function gameLoop(currentTime) {
     }
 
     const isStanding = (activeTagName === 'idle');
-    const gkBob = isStanding ? Math.round(Math.abs(Math.sin(currentTime * 0.008))) * GAME_SCALE : 0;
-    const gkFootLine = goalBounds.bottomY - 12;
+    const gkScale = 3;
+    const gkBob = isStanding ? Math.round(Math.abs(Math.sin(currentTime * 0.008))) * gkScale : 0;
+    const gkFootLine = goalBounds.bottomY - 14;
     const gkBaseY = Math.round(gkFootLine - gkHeight + gkBob + gkJumpOffsetY);
 
     const gkAirLift = Math.max(0, -gkJumpOffsetY);
     const gkShadowScale = Math.max(0.55, 1 - gkAirLift / 56);
     const gkShadowWidthMul = activeTagName.includes('dive_') ? 1.35 : 1.0;
-    drawPixelDitherShadow(gkX + gkWidth * 0.5, gkFootLine, 26 * gkShadowWidthMul, 6, gkShadowScale);
+    drawPixelDitherShadow(gkX + gkWidth * 0.5, gkFootLine, 34 * gkShadowWidthMul, 8, gkShadowScale);
 
     if (assets.gk_sheet.ready) {
         const fw = GK_SHEET_META.frameWidth;
         const fh = GK_SHEET_META.frameHeight;
-        const dw = fw * GAME_SCALE;
-        const dh = fh * GAME_SCALE;
+        const dw = fw * gkScale;
+        const dh = fh * gkScale;
         const drawX = Math.round(gkX + gkWidth * 0.5 - dw * 0.5);
         ctx.drawImage(
             assets.gk_sheet.img,
