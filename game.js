@@ -331,19 +331,19 @@ const PORTRAIT_META = {
 const KOZEL_CHARS = ['К', 'О', 'З', 'Ё', 'Л'];
 
 const GK_SHEET_META = {
-    frameWidth: 80,
-    frameHeight: 52,
+    frameWidth: 240,
+    frameHeight: 164,
     tags: {
-        idle:            { from: 0,  to: 3,  durations: [160, 150, 160, 150] },
+        idle:            { from: 0,  to: 3,  durations: [160, 150, 160, 140] },
         dive_right:      { from: 4,  to: 7,  durations: [65, 85, 140, 140] },
         dive_left:       { from: 8,  to: 11, durations: [65, 85, 140, 140] },
-        low_dive_right:  { from: 12, to: 15, durations: [65, 85, 140, 140] },
-        low_dive_left:   { from: 16, to: 19, durations: [65, 85, 140, 140] },
-        foot_save_right: { from: 20, to: 23, durations: [65, 80, 140, 120] },
-        foot_save_left:  { from: 24, to: 27, durations: [65, 80, 140, 120] },
-        catch_center:    { from: 28, to: 31, durations: [75, 90, 140, 140] },
-        taunt_point:     { from: 32, to: 35, durations: [120, 110, 120, 110] },
-        taunt_bend:      { from: 36, to: 39, durations: [115, 115, 115, 115] }
+        low_dive_right:  { from: 4,  to: 7,  durations: [65, 85, 140, 140] },
+        low_dive_left:   { from: 8,  to: 11, durations: [65, 85, 140, 140] },
+        foot_save_right: { from: 4,  to: 7,  durations: [65, 80, 140, 120] },
+        foot_save_left:  { from: 8,  to: 11, durations: [65, 80, 140, 120] },
+        catch_center:    { from: 0,  to: 3,  durations: [75, 90, 140, 140] },
+        taunt_point:     { from: 0,  to: 3,  durations: [120, 110, 120, 110] },
+        taunt_bend:      { from: 0,  to: 3,  durations: [115, 115, 115, 115] }
     }
 };
 
@@ -374,7 +374,7 @@ const MENU_HERO_META = {
     }
 };
 
-const ASSET_VERSION = '42';
+const ASSET_VERSION = '43';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -401,8 +401,8 @@ const GAME_SCALE = 2;
 let ballBaseRadius = 32;
 const BALL_START_RADIUS = 12;
 
-let gkWidth = 102;
-let gkHeight = 156;
+let gkWidth = 86;
+let gkHeight = 152;
 let gkX = 0;
 let gkAnimStartX = 0;
 let gkAnimEndX = 0;
@@ -562,10 +562,9 @@ function updateScreenMetrics() {
         bottomY: goalY + goalH
     };
 
-    // Вратарь 3x от 80x52 -> 240x156 (ширина корпуса 34*3 = 102px, 69% от высоты ворот)
-    const gkScale = 3;
-    gkHeight = 52 * gkScale;
-    gkWidth = 34 * gkScale;
+    // Вратарь HD 240x164 (1:1 нативно, ширина стойки ~86px, высота ~152px)
+    gkHeight = 152;
+    gkWidth = 86;
 
     const minGkX = goalBounds.x + 28;
     const maxGkX = goalBounds.x + goalBounds.width - 28 - gkWidth;
@@ -1690,7 +1689,7 @@ function gameLoop(currentTime) {
         ctx.strokeRect(goalBounds.x, goalBounds.y, goalBounds.width, goalBounds.height);
     }
 
-    // 3. Вратарь (80x52 в 2x -> 160x104)
+    // 3. Вратарь HD (240x164, 1:1)
     const prevGkX = gkX;
     if (gameState !== 'SHOT_ANIMATION' && gameState !== 'RESULT') {
         const center = goalBounds.x + (goalBounds.width - gkWidth) * 0.5;
@@ -1706,7 +1705,7 @@ function gameLoop(currentTime) {
     let gkFrameIdx = activeTag.from;
     let gkJumpOffsetY = 0;
 
-    if (activeTagName === 'idle' || activeTagName.startsWith('taunt_')) {
+    if (activeTagName === 'idle' || activeTagName.startsWith('taunt_') || activeTagName === 'catch_center') {
         gkFrameIdx = stepTagLoopFrame(activeTag, currentTime);
     } else {
         const actionProgress = gameState === 'RESULT' ? 1 : Math.min(1, animProgress * 1.35);
@@ -1718,34 +1717,31 @@ function gameLoop(currentTime) {
         if (gameState === 'SHOT_ANIMATION' && actionProgress >= 0.14) {
             const airT = (actionProgress - 0.14) / 0.86;
             if (activeTagName.startsWith('dive_')) {
-                gkJumpOffsetY = -Math.sin(airT * Math.PI) * 28;
-            } else if (activeTagName.startsWith('low_dive_')) {
-                gkJumpOffsetY = -Math.sin(airT * Math.PI) * 8;
+                gkJumpOffsetY = -Math.sin(airT * Math.PI) * 32;
+            } else if (activeTagName.startsWith('low_dive_') || activeTagName.startsWith('foot_save_')) {
+                gkJumpOffsetY = -Math.sin(airT * Math.PI) * 10;
             }
         }
     }
 
-    const isStanding = (activeTagName === 'idle');
-    const gkScale = 3;
-    const gkBob = isStanding ? Math.round(Math.abs(Math.sin(currentTime * 0.008))) * gkScale : 0;
-    const gkFootLine = goalBounds.bottomY - 14;
-    const gkBaseY = Math.round(gkFootLine - gkHeight + gkBob + gkJumpOffsetY);
+    const isStanding = (activeTagName === 'idle' || activeTagName === 'catch_center' || activeTagName.startsWith('taunt_'));
+    const gkBob = isStanding ? Math.round(Math.abs(Math.sin(currentTime * 0.008))) * 2 : 0;
+    const gkFootLine = goalBounds.bottomY - 12;
+    const fh = GK_SHEET_META.frameHeight;
+    const gkBaseY = Math.round(gkFootLine - fh + 4 + gkBob + gkJumpOffsetY);
 
     const gkAirLift = Math.max(0, -gkJumpOffsetY);
     const gkShadowScale = Math.max(0.55, 1 - gkAirLift / 56);
-    const gkShadowWidthMul = activeTagName.includes('dive_') ? 1.35 : 1.0;
-    drawPixelDitherShadow(gkX + gkWidth * 0.5, gkFootLine, 34 * gkShadowWidthMul, 8, gkShadowScale);
+    const gkShadowWidthMul = activeTagName.includes('dive_') ? 1.85 : 1.0;
+    drawPixelDitherShadow(gkX + gkWidth * 0.5, gkFootLine, 36 * gkShadowWidthMul, 8, gkShadowScale);
 
     if (assets.gk_sheet.ready) {
         const fw = GK_SHEET_META.frameWidth;
-        const fh = GK_SHEET_META.frameHeight;
-        const dw = fw * gkScale;
-        const dh = fh * gkScale;
-        const drawX = Math.round(gkX + gkWidth * 0.5 - dw * 0.5);
+        const drawX = Math.round(gkX + gkWidth * 0.5 - fw * 0.5);
         ctx.drawImage(
             assets.gk_sheet.img,
             gkFrameIdx * fw, 0, fw, fh,
-            drawX, gkBaseY, dw, dh
+            drawX, gkBaseY, fw, fh
         );
     }
 
