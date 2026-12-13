@@ -94,6 +94,70 @@
     "spriteSourceSize": { "x": 0, "y": 0, "w": 240, "h": 164 },
     "sourceSize": { "w": 240, "h": 164 },
     "duration": 140
+   },
+   "gk 12.aseprite": {
+    "frame": { "x": 2880, "y": 0, "w": 240, "h": 164 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 240, "h": 164 },
+    "sourceSize": { "w": 240, "h": 164 },
+    "duration": 120
+   },
+   "gk 13.aseprite": {
+    "frame": { "x": 3120, "y": 0, "w": 240, "h": 164 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 240, "h": 164 },
+    "sourceSize": { "w": 240, "h": 164 },
+    "duration": 110
+   },
+   "gk 14.aseprite": {
+    "frame": { "x": 3360, "y": 0, "w": 240, "h": 164 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 240, "h": 164 },
+    "sourceSize": { "w": 240, "h": 164 },
+    "duration": 120
+   },
+   "gk 15.aseprite": {
+    "frame": { "x": 3600, "y": 0, "w": 240, "h": 164 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 240, "h": 164 },
+    "sourceSize": { "w": 240, "h": 164 },
+    "duration": 110
+   },
+   "gk 16.aseprite": {
+    "frame": { "x": 3840, "y": 0, "w": 240, "h": 164 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 240, "h": 164 },
+    "sourceSize": { "w": 240, "h": 164 },
+    "duration": 115
+   },
+   "gk 17.aseprite": {
+    "frame": { "x": 4080, "y": 0, "w": 240, "h": 164 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 240, "h": 164 },
+    "sourceSize": { "w": 240, "h": 164 },
+    "duration": 115
+   },
+   "gk 18.aseprite": {
+    "frame": { "x": 4320, "y": 0, "w": 240, "h": 164 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 240, "h": 164 },
+    "sourceSize": { "w": 240, "h": 164 },
+    "duration": 115
+   },
+   "gk 19.aseprite": {
+    "frame": { "x": 4560, "y": 0, "w": 240, "h": 164 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 240, "h": 164 },
+    "sourceSize": { "w": 240, "h": 164 },
+    "duration": 115
    }
  },
  "meta": {
@@ -101,12 +165,14 @@
   "version": "1.3.18.6-x64",
   "image": "gk_sheet.png",
   "format": "I8",
-  "size": { "w": 2880, "h": 164 },
+  "size": { "w": 4800, "h": 164 },
   "scale": "1",
   "frameTags": [
    { "name": "idle", "from": 0, "to": 3, "direction": "forward", "color": "#000000ff" },
    { "name": "dive_right", "from": 4, "to": 7, "direction": "forward", "color": "#000000ff" },
-   { "name": "dive_left", "from": 8, "to": 11, "direction": "forward", "color": "#000000ff" }
+   { "name": "dive_left", "from": 8, "to": 11, "direction": "forward", "color": "#000000ff" },
+   { "name": "taunt_point", "from": 12, "to": 15, "direction": "forward", "color": "#000000ff" },
+   { "name": "taunt_bend", "from": 16, "to": 19, "direction": "forward", "color": "#000000ff" }
   ],
   "slices": [
   ]

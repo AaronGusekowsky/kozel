@@ -342,8 +342,8 @@ const GK_SHEET_META = {
         foot_save_right: { from: 4,  to: 7,  durations: [65, 80, 140, 120] },
         foot_save_left:  { from: 8,  to: 11, durations: [65, 80, 140, 120] },
         catch_center:    { from: 0,  to: 3,  durations: [75, 90, 140, 140] },
-        taunt_point:     { from: 0,  to: 3,  durations: [120, 110, 120, 110] },
-        taunt_bend:      { from: 0,  to: 3,  durations: [115, 115, 115, 115] }
+        taunt_point:     { from: 12, to: 15, durations: [120, 110, 120, 110] },
+        taunt_bend:      { from: 16, to: 19, durations: [115, 115, 115, 115] }
     }
 };
 
@@ -374,7 +374,7 @@ const MENU_HERO_META = {
     }
 };
 
-const ASSET_VERSION = '43';
+const ASSET_VERSION = '44';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
