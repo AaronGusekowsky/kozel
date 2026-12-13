@@ -42,18 +42,14 @@ html, body {
 
 #game-stage {
     position: relative;
-    width: 100vw;
-    height: 100vh;
+    width: min(100vw, calc(100vh * 9 / 16));
+    height: min(100vh, calc(100vw * 16 / 9));
     overflow: hidden;
     background-color: var(--pc-bg);
 }
-@media (min-aspect-ratio: 3/4) {
+@media (min-aspect-ratio: 9/16) {
     #game-stage {
-        width: calc(100vh * 240 / 426);
-        max-width: 100vw;
-        height: 100vh;
-        border-left: 4px solid #2b2232;
-        border-right: 4px solid #2b2232;
+        outline: 4px solid #2b2232;
     }
 }
 

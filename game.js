@@ -296,6 +296,7 @@ const assets = {
     menu_bg: { img: new Image(), ready: false },
     menu_anim_sheet: { img: new Image(), ready: false },
     menu_babushkas_sheet: { img: new Image(), ready: false },
+    menu_hero_sheet: { img: new Image(), ready: false },
     goals: { img: new Image(), ready: false },
     gk_sheet: { img: new Image(), ready: false },
     gk_portrait_sheet: { img: new Image(), ready: false },
@@ -357,7 +358,23 @@ const FEET_SHEET_META = {
     }
 };
 
-const ASSET_VERSION = '39';
+const MENU_BABUSHKAS_META = {
+    frameWidth: 350,
+    frameHeight: 269,
+    tags: {
+        chat: { from: 0, to: 3, durations: [260, 260, 260, 260] }
+    }
+};
+
+const MENU_HERO_META = {
+    frameWidth: 204,
+    frameHeight: 447,
+    tags: {
+        idle: { from: 0, to: 3, durations: [420, 260, 420, 140] }
+    }
+};
+
+const ASSET_VERSION = '41';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
@@ -370,28 +387,30 @@ Object.keys(assets).forEach(key => {
 });
 
 const SHOT_CONFIG = {
-    toe:      { cost: 1, missBonus: 0,  saveBonus: 0,  arc: 10 },
-    instep:   { cost: 1, missBonus: -1, saveBonus: -4, arc: 16 },
-    head:     { cost: 2, missBonus: 6,  saveBonus: 8,  arc: 26 },
-    knee:     { cost: 3, missBonus: 12, saveBonus: 15, arc: 22 },
-    scissors: { cost: 5, missBonus: 22, saveBonus: 25, arc: 34 }
+    toe:      { cost: 1, missBonus: 0,  saveBonus: 0,  arc: 20 },
+    instep:   { cost: 1, missBonus: -1, saveBonus: -4, arc: 32 },
+    head:     { cost: 2, missBonus: 6,  saveBonus: 8,  arc: 52 },
+    knee:     { cost: 3, missBonus: 12, saveBonus: 15, arc: 44 },
+    scissors: { cost: 5, missBonus: 22, saveBonus: 25, arc: 68 }
 };
 
-// ЕДИНАЯ ПИКСЕЛЬНАЯ СЕТКА (Virtual width = 240px)
-const VIRTUAL_W = 240;
-let ballBaseRadius = 16;
-const BALL_START_RADIUS = 6;
+// ЕДИНАЯ ПИКСЕЛЬНАЯ СЕТКА 9:16 (576x1024 под HD-меню и 2x для 1x-ассетов поля)
+const VIRTUAL_W = 576;
+const VIRTUAL_H = 1024;
+const GAME_SCALE = 2;
+let ballBaseRadius = 32;
+const BALL_START_RADIUS = 12;
 
-let gkWidth = 34;
-let gkHeight = 52;
+let gkWidth = 68;
+let gkHeight = 104;
 let gkX = 0;
 let gkAnimStartX = 0;
 let gkAnimEndX = 0;
 let gkVelocityX = 0;
 
-let groundLevel = 340;
-let ceilingLevel = 130;
-let goalBounds = { x: 60, y: 120, width: 120, height: 74, bottomY: 194 };
+let groundLevel = 838;
+let ceilingLevel = 276;
+let goalBounds = { x: 168, y: 276, width: 240, height: 148, bottomY: 424 };
 
 let screenShake = 0;
 let hitStopTimer = 0;
@@ -405,7 +424,7 @@ let footCooldownUntil = { left: 0, right: 0 };
 const JUGGLE_WHIFF_COOLDOWN_MS = 450;
 const JUGGLE_OTHER_FOOT_STUMBLE_MS = 220;
 const JUGGLE_MASH_PENALTY_MS = 260;
-const JUGGLE_CENTER_TOLERANCE = 10;
+const JUGGLE_CENTER_TOLERANCE = 20;
 let feetAnim = { tag: null, startTime: 0 };
 let gkAnimTag = 'idle';
 let gkPortraitMood = 'focused';
@@ -442,24 +461,24 @@ function spawnFloatingText(x, y, text, color = '#7ab468') {
         y: Math.round(y),
         text,
         color,
-        vy: -0.32,
+        vy: -0.64,
         life: 0.72,
         maxLife: 0.72
     });
 }
 
-function spawnImpactRing(x, y, color = '#f4e0c0', maxR = 20) {
-    impactRings.push({ x: Math.round(x), y: Math.round(y), r: 3, maxR, color, alpha: 0.9 });
+function spawnImpactRing(x, y, color = '#f4e0c0', maxR = 40) {
+    impactRings.push({ x: Math.round(x), y: Math.round(y), r: 6, maxR, color, alpha: 0.9 });
 }
 
 function spawnDust(x, y, count = 6, color = '182, 152, 122') {
     for (let i = 0; i < count; i++) {
         particles.push({
-            x: Math.round(x + (Math.random() - 0.5) * 14),
-            y: Math.round(y + (Math.random() - 0.5) * 4),
-            vx: (Math.random() - 0.5) * 1.4,
-            vy: -0.25 - Math.random() * 0.9,
-            size: Math.random() > 0.45 ? 2 : 1,
+            x: Math.round(x + (Math.random() - 0.5) * 28),
+            y: Math.round(y + (Math.random() - 0.5) * 8),
+            vx: (Math.random() - 0.5) * 2.8,
+            vy: -0.5 - Math.random() * 1.8,
+            size: Math.random() > 0.45 ? 4 : 2,
             alpha: 0.85,
             life: 0.35 + Math.random() * 0.25,
             color
@@ -468,7 +487,7 @@ function spawnDust(x, y, count = 6, color = '182, 152, 122') {
 }
 
 function addScreenShake(amount) {
-    screenShake = Math.min(7, Math.max(screenShake, amount * 0.55));
+    screenShake = Math.min(14, Math.max(screenShake, amount * 1.1));
 }
 
 function getGoalInnerBounds() {
@@ -492,7 +511,7 @@ let gameState = 'MENU';
 let roundTimerId = null;
 
 let ball = {
-    x: 120, y: 200, size: 16,
+    x: 288, y: 420, size: 32,
     vx: 0, vy: 0, sizeSpeed: 0, ay: 0,
     rotation: 0, spinPhase: 0, spinSpeed: 0.08,
     scaleX: 1, scaleY: 1, hoverBaseY: 0, postPhysics: false
@@ -503,7 +522,7 @@ let selectedShotType = 'toe';
 let selectedShotCost = 1;
 let powerCursorPos = 0, powerDirection = 1, selectedPower = 50;
 let animStartX = 0, animStartY = 0, animEndX = 0, animEndY = 0, animProgress = 0;
-let shotArcHeight = 14;
+let shotArcHeight = 28;
 let shotCurveX = 0;
 let receptionProgress = 0;
 let receptionStartY = 0;
@@ -516,25 +535,24 @@ let timeLeft = 10.0;
 let lastFrameTime = performance.now();
 
 function updateScreenMetrics() {
-    const stageW = Math.max(1, gameStage ? gameStage.clientWidth : window.innerWidth);
     const stageH = Math.max(1, gameStage ? gameStage.clientHeight : window.innerHeight);
 
     canvas.width = VIRTUAL_W;
-    canvas.height = Math.max(380, Math.min(520, Math.round(VIRTUAL_W * (stageH / stageW))));
+    canvas.height = VIRTUAL_H;
     ctx.imageSmoothingEnabled = false;
 
     const isCompact = stageH <= 540;
-    ballBaseRadius = 16;
+    ballBaseRadius = 32;
 
-    const topHudReserve = Math.round(canvas.height * (isCompact ? 0.25 : 0.285));
-    groundLevel = canvas.height - (isCompact ? 76 : 92);
+    const topHudReserve = Math.round(canvas.height * (isCompact ? 0.25 : 0.27));
+    groundLevel = canvas.height - (isCompact ? 160 : 186);
     ceilingLevel = topHudReserve;
 
-    // Ворота строго 1:1 (120x74)
-    const goalW = 120;
-    const goalH = 74;
-    const availableH = Math.max(90, groundLevel - topHudReserve - 16);
-    const goalY = Math.round(topHudReserve + Math.max(4, (availableH - goalH) * 0.22));
+    // Ворота 2x от 120x74 -> 240x148
+    const goalW = 120 * GAME_SCALE;
+    const goalH = 74 * GAME_SCALE;
+    const availableH = Math.max(180, groundLevel - topHudReserve - 32);
+    const goalY = Math.round(topHudReserve + Math.max(8, (availableH - goalH) * 0.22));
 
     goalBounds = {
         x: Math.round((VIRTUAL_W - goalW) * 0.5),
@@ -544,12 +562,12 @@ function updateScreenMetrics() {
         bottomY: goalY + goalH
     };
 
-    // Вратарь строго 1:1 (высота 52px, ширина корпуса ~34px внутри 80px кадра)
-    gkHeight = 52;
-    gkWidth = 34;
+    // Вратарь 2x от 80x52 (ширина корпуса 34*2 = 68px)
+    gkHeight = 52 * GAME_SCALE;
+    gkWidth = 34 * GAME_SCALE;
 
-    const minGkX = goalBounds.x + 12;
-    const maxGkX = goalBounds.x + goalBounds.width - 12 - gkWidth;
+    const minGkX = goalBounds.x + 24;
+    const maxGkX = goalBounds.x + goalBounds.width - 24 - gkWidth;
     if (gkX < minGkX || gkX > maxGkX || gkX === 0) {
         gkX = Math.round(goalBounds.x + (goalBounds.width - gkWidth) * 0.5);
     }
@@ -706,8 +724,8 @@ function startReception() {
     ball.postPhysics = false;
 
     ball.x = VIRTUAL_W * 0.5;
-    receptionStartY = goalBounds.bottomY - 6;
-    receptionTargetY = Math.max(goalBounds.bottomY + 26, groundLevel - ballBaseRadius * 1.15);
+    receptionStartY = goalBounds.bottomY - 12;
+    receptionTargetY = Math.max(goalBounds.bottomY + 52, groundLevel - ballBaseRadius * 1.15);
     receptionProgress = 0;
     ball.y = receptionStartY;
     ball.size = BALL_START_RADIUS;
@@ -739,12 +757,12 @@ function startReception() {
 }
 
 function getJuggleZones() {
-    const playHeight = Math.max(70, groundLevel - ceilingLevel);
-    const minBelowGoal = goalBounds.bottomY + 4;
-    const desiredKneeTop = groundLevel - Math.min(96, Math.max(66, playHeight * 0.44));
-    const kneeTop = Math.round(Math.min(groundLevel - 52, Math.max(minBelowGoal, desiredKneeTop)));
-    const footTop = Math.round(groundLevel - Math.min(54, Math.max(38, (groundLevel - kneeTop) * 0.58)));
-    const idealTop = Math.round(groundLevel - Math.min(26, Math.max(18, (groundLevel - kneeTop) * 0.30)));
+    const playHeight = Math.max(140, groundLevel - ceilingLevel);
+    const minBelowGoal = goalBounds.bottomY + 8;
+    const desiredKneeTop = groundLevel - Math.min(192, Math.max(132, playHeight * 0.44));
+    const kneeTop = Math.round(Math.min(groundLevel - 104, Math.max(minBelowGoal, desiredKneeTop)));
+    const footTop = Math.round(groundLevel - Math.min(108, Math.max(76, (groundLevel - kneeTop) * 0.58)));
+    const idealTop = Math.round(groundLevel - Math.min(52, Math.max(36, (groundLevel - kneeTop) * 0.30)));
     const dropY = groundLevel - ball.size * 0.45;
     return { kneeTop, footTop, idealTop, dropY };
 }
@@ -799,19 +817,19 @@ function startJuggling(isPerfect) {
         isPerfect ? '#7ab468' : '#e8a848'
     );
 
-    const playHeight = Math.max(70, groundLevel - ceilingLevel);
+    const playHeight = Math.max(140, groundLevel - ceilingLevel);
     ballTrail = [];
     ball.postPhysics = false;
     ball.size = ballBaseRadius;
-    ball.y = Math.max(goalBounds.bottomY + 20, ceilingLevel + playHeight * 0.55);
+    ball.y = Math.max(goalBounds.bottomY + 40, ceilingLevel + playHeight * 0.55);
     ball.x = VIRTUAL_W * 0.5;
-    ball.vy = -Math.min(2.6, playHeight * 0.018);
-    ball.vx = (Math.random() - 0.5) * 2.0;
-    ball.ay = 0.13;
+    ball.vy = -Math.min(5.2, playHeight * 0.018);
+    ball.vx = (Math.random() - 0.5) * 4.0;
+    ball.ay = 0.26;
     ball.spinSpeed = 0.12;
     ball.scaleX = 0.84;
     ball.scaleY = 1.22;
-    spawnImpactRing(ball.x, ball.y, '#e8a848', 18);
+    spawnImpactRing(ball.x, ball.y, '#e8a848', 36);
 }
 
 function playFootAnimation(foot, isKnee) {
@@ -819,12 +837,12 @@ function playFootAnimation(foot, isKnee) {
         footKickLeft = 24;
         feetAnim.tag = isKnee ? 'knee_left' : 'foot_left';
         feetAnim.startTime = performance.now();
-        spawnDust(VIRTUAL_W * 0.5 - 24, groundLevel + 4, isKnee ? 3 : 5);
+        spawnDust(VIRTUAL_W * 0.5 - 48, groundLevel + 8, isKnee ? 3 : 5);
     } else {
         footKickRight = 24;
         feetAnim.tag = isKnee ? 'knee_right' : 'foot_right';
         feetAnim.startTime = performance.now();
-        spawnDust(VIRTUAL_W * 0.5 + 24, groundLevel + 4, isKnee ? 3 : 5);
+        spawnDust(VIRTUAL_W * 0.5 + 48, groundLevel + 8, isKnee ? 3 : 5);
     }
 }
 
@@ -839,15 +857,15 @@ function hitBall(foot) {
     }
 
     const zones = getJuggleZones();
-    if (ball.y < zones.kneeTop || ball.vy < -1.0) {
+    if (ball.y < zones.kneeTop || ball.vy < -2.0) {
         const otherFoot = foot === 'left' ? 'right' : 'left';
         footCooldownUntil[foot] = now + JUGGLE_WHIFF_COOLDOWN_MS;
         footCooldownUntil[otherFoot] = Math.max(footCooldownUntil[otherFoot], now + JUGGLE_OTHER_FOOT_STUMBLE_MS);
         updateFootCooldownUI(now);
         playFootAnimation(foot, ball.y < zones.footTop);
-        const whiffX = VIRTUAL_W * 0.5 + (foot === 'left' ? -28 : 28);
-        const whiffText = (ball.vy < -1.0) ? 'РАНО!' : 'МИМО!';
-        spawnFloatingText(whiffX, groundLevel - 24, whiffText, '#c84438');
+        const whiffX = VIRTUAL_W * 0.5 + (foot === 'left' ? -56 : 56);
+        const whiffText = (ball.vy < -2.0) ? 'РАНО!' : 'МИМО!';
+        spawnFloatingText(whiffX, groundLevel - 48, whiffText, '#c84438');
         playSound('tick');
         hapticImpact('light');
         return;
@@ -870,10 +888,10 @@ function hitBall(foot) {
         const sameSideChance = isIdealHit ? 0.24 : 0.34;
         const crossDir = (foot === 'left') ? 1 : -1;
         if (sameSideRoll < sameSideChance) {
-            ball.vx = -crossDir * (0.45 + Math.random() * 1.15);
+            ball.vx = -crossDir * (0.9 + Math.random() * 2.3);
         } else {
-            const baseCross = isKneeHit ? (1.0 + Math.random() * 1.45) : (1.35 + Math.random() * 2.0);
-            const earlyWildness = (!isIdealHit && !isKneeHit && ball.y < zones.footTop + 14) ? 1.25 : 1.0;
+            const baseCross = isKneeHit ? (2.0 + Math.random() * 2.9) : (2.7 + Math.random() * 4.0);
+            const earlyWildness = (!isIdealHit && !isKneeHit && ball.y < zones.footTop + 28) ? 1.25 : 1.0;
             ball.vx = crossDir * baseCross * earlyWildness;
         }
 
@@ -881,16 +899,16 @@ function hitBall(foot) {
             ball.vx *= 0.65;
         }
 
-        ball.ay = Math.min(0.20, ball.ay + 0.004);
+        ball.ay = Math.min(0.40, ball.ay + 0.008);
         ball.vy = isKneeHit
-            ? (-3.9 - Math.random() * 0.6)
-            : (isIdealHit ? (-5.0 - Math.random() * 0.5) : (-4.6 - Math.random() * 0.6));
+            ? (-7.8 - Math.random() * 1.2)
+            : (isIdealHit ? (-10.0 - Math.random() * 1.0) : (-9.2 - Math.random() * 1.2));
         ball.spinSpeed = (ball.vx >= 0 ? 0.18 : -0.18) + (Math.random() - 0.5) * 0.12;
 
         ball.scaleX = isIdealHit ? 1.38 : (isKneeHit ? 1.22 : 1.30);
         ball.scaleY = isIdealHit ? 0.64 : (isKneeHit ? 0.80 : 0.70);
         const ringColor = isIdealHit ? '#e8a848' : (isKneeHit ? '#48a2e0' : '#7ab468');
-        spawnImpactRing(ball.x, ball.y + ball.size * 0.35, ringColor, isIdealHit ? 22 : (isKneeHit ? 15 : 18));
+        spawnImpactRing(ball.x, ball.y + ball.size * 0.35, ringColor, isIdealHit ? 44 : (isKneeHit ? 30 : 36));
 
         if (isIdealHit) {
             hitStopTimer = 0.03;
@@ -904,11 +922,11 @@ function hitBall(foot) {
 
         const hitLabel = isIdealHit ? 'ИДЕАЛ +25' : (isKneeHit ? 'КОЛЕНО +15' : 'СТОПА +10');
         const hitColor = isIdealHit ? '#e8a848' : (isKneeHit ? '#8cdaff' : '#7ab468');
-        spawnFloatingText(ball.x, Math.max(ceilingLevel + 10, ball.y - ball.size - 4), hitLabel, hitColor);
+        spawnFloatingText(ball.x, Math.max(ceilingLevel + 20, ball.y - ball.size - 8), hitLabel, hitColor);
         if (jugglingCount >= 3) {
             btnShoot.style.display = 'flex';
             if (jugglingCount === 3) {
-                spawnFloatingText(VIRTUAL_W * 0.5, groundLevel - 18, 'МОЖНО БИТЬ!', '#e8a848');
+                spawnFloatingText(VIRTUAL_W * 0.5, groundLevel - 36, 'МОЖНО БИТЬ!', '#e8a848');
             }
         }
         hapticImpact(isIdealHit ? 'heavy' : (isKneeHit ? 'medium' : 'light'));
@@ -942,7 +960,7 @@ function startAimingPhase() {
     ball.vy = 0;
     ball.ay = 0;
     ball.vx = 0;
-    ball.hoverBaseY = Math.min(groundLevel - ball.size - 8, Math.max(goalBounds.bottomY + 18, ball.y));
+    ball.hoverBaseY = Math.min(groundLevel - ball.size - 16, Math.max(goalBounds.bottomY + 36, ball.y));
     ball.y = ball.hoverBaseY;
     ball.spinSpeed = 0.05;
     showMessage('ТАПНИ В СТВОР ВОРОТ!', '#e8a848');
@@ -995,15 +1013,15 @@ function startShotAnimation() {
     ball.scaleX = 0.68;
     ball.scaleY = 1.36;
     ball.spinSpeed = 0.36 + (selectedPower / 100) * 0.28;
-    spawnImpactRing(ball.x, ball.y, '#f4e0c0', 22);
-    spawnDust(ball.x, groundLevel + 2, 7);
+    spawnImpactRing(ball.x, ball.y, '#f4e0c0', 44);
+    spawnDust(ball.x, groundLevel + 4, 7);
 
     gkAnimStartX = gkX;
     const gkCenter = gkX + gkWidth * 0.5;
-    const shotCfg = SHOT_CONFIG[selectedShotType] || { missBonus: 0, saveBonus: 0, arc: 16 };
-    shotArcHeight = shotCfg.arc + (1 - selectedPower / 100) * 10;
+    const shotCfg = SHOT_CONFIG[selectedShotType] || { missBonus: 0, saveBonus: 0, arc: 32 };
+    shotArcHeight = shotCfg.arc + (1 - selectedPower / 100) * 20;
     shotCurveX = (selectedShotType === 'instep' || selectedShotType === 'scissors')
-        ? ((targetGoalX > animStartX ? -1 : 1) * 10)
+        ? ((targetGoalX > animStartX ? -1 : 1) * 20)
         : 0;
     const inner = getGoalInnerBounds();
     const relX = (targetGoalX - inner.minX) / Math.max(1, inner.maxX - inner.minX);
@@ -1017,28 +1035,28 @@ function startShotAnimation() {
     if (nearPostEdge && Math.random() < (0.42 + selectedPower * 0.003)) {
         // Живая штанга / перекладина!
         shotOutcome = 'POST_HIT';
-        animEndX = relY < 0.09 ? targetGoalX : (relX < 0.5 ? inner.minX - 2 : inner.maxX + 2);
-        animEndY = relY < 0.09 ? inner.minY - 2 : targetGoalY;
-        gkAnimEndX = Math.max(goalBounds.x + 10, Math.min(goalBounds.x + goalBounds.width - 10 - gkWidth, gkX + Math.sign(dx) * 10));
+        animEndX = relY < 0.09 ? targetGoalX : (relX < 0.5 ? inner.minX - 4 : inner.maxX + 4);
+        animEndY = relY < 0.09 ? inner.minY - 4 : targetGoalY;
+        gkAnimEndX = Math.max(goalBounds.x + 20, Math.min(goalBounds.x + goalBounds.width - 20 - gkWidth, gkX + Math.sign(dx) * 20));
         gkAnimTag = 'idle';
     } else if (roll < missChance) {
         if (roll < missChance * 0.25) {
             shotOutcome = 'MISS_BALL';
             ball.vy = 0;
-            ball.ay = 0.28;
+            ball.ay = 0.56;
             gkAnimEndX = gkX;
             gkAnimTag = pickTauntTag();
             setPortraitMood('laugh');
         } else {
             shotOutcome = 'OFF_TARGET';
-            animEndX = targetGoalX + (targetGoalX > goalBounds.x + goalBounds.width * 0.5 ? 46 : -46);
-            animEndY = goalBounds.y - 22;
-            gkAnimEndX = Math.max(goalBounds.x + 10, Math.min(goalBounds.x + goalBounds.width - 10 - gkWidth, gkX + Math.sign(dx) * 8));
+            animEndX = targetGoalX + (targetGoalX > goalBounds.x + goalBounds.width * 0.5 ? 92 : -92);
+            animEndY = goalBounds.y - 44;
+            gkAnimEndX = Math.max(goalBounds.x + 20, Math.min(goalBounds.x + goalBounds.width - 20 - gkWidth, gkX + Math.sign(dx) * 16));
             gkAnimTag = 'idle';
         }
     } else {
         const dist = Math.abs(dx);
-        let saveChance = 82 - (dist * 1.1) - (selectedPower * 0.22) + shotCfg.saveBonus;
+        let saveChance = 82 - ((dist / GAME_SCALE) * 1.1) - (selectedPower * 0.22) + shotCfg.saveBonus;
         saveChance = Math.max(20, Math.min(95, saveChance));
 
         animEndX = targetGoalX;
@@ -1046,13 +1064,13 @@ function startShotAnimation() {
 
         if (Math.random() * 100 < saveChance) {
             shotOutcome = 'SAVE';
-            gkAnimEndX = Math.max(goalBounds.x + 10, Math.min(goalBounds.x + goalBounds.width - 10 - gkWidth, targetGoalX - gkWidth * 0.5));
+            gkAnimEndX = Math.max(goalBounds.x + 20, Math.min(goalBounds.x + goalBounds.width - 20 - gkWidth, targetGoalX - gkWidth * 0.5));
         } else {
             shotOutcome = 'GOAL';
-            const offset = (dist < 26)
-                ? (targetGoalX > gkCenter ? 14 : -14)
-                : (Math.random() > 0.5 ? 18 : -18);
-            gkAnimEndX = Math.max(goalBounds.x + 10, Math.min(goalBounds.x + goalBounds.width - 10 - gkWidth, gkX + offset));
+            const offset = (dist < 52)
+                ? (targetGoalX > gkCenter ? 28 : -28)
+                : (Math.random() > 0.5 ? 36 : -36);
+            gkAnimEndX = Math.max(goalBounds.x + 20, Math.min(goalBounds.x + goalBounds.width - 20 - gkWidth, gkX + offset));
         }
 
         if (dist <= gkWidth * 0.48) {
@@ -1078,7 +1096,7 @@ function triggerBigLetterPopup(char) {
 }
 
 function finishShot() {
-    const goalFloorY = goalBounds.bottomY - 6;
+    const goalFloorY = goalBounds.bottomY - 12;
 
     if (shotOutcome === 'GOAL') {
         gameState = 'RESULT';
@@ -1093,13 +1111,13 @@ function finishShot() {
         };
         showMessage(goalQuips[selectedShotType] || 'ГОЛ!', '#7ab468');
         hitStopTimer = 0.05;
-        spawnImpactRing(ball.x, ball.y, '#7ab468', 22);
+        spawnImpactRing(ball.x, ball.y, '#7ab468', 44);
         spawnDust(ball.x, ball.y, 8, '244, 224, 192');
 
         ball.postPhysics = true;
-        ball.vx = (Math.random() - 0.5) * 1.3;
-        ball.vy = 0.9;
-        ball.ay = 0.22;
+        ball.vx = (Math.random() - 0.5) * 2.6;
+        ball.vy = 1.8;
+        ball.ay = 0.44;
         ball.spinSpeed = 0.14;
 
         const startIdx = kozelLetters;
@@ -1143,12 +1161,12 @@ function finishShot() {
         playSound('post');
         hapticImpact('heavy');
         setPortraitMood('laugh');
-        spawnImpactRing(ball.x, ball.y, '#e8a848', 24);
+        spawnImpactRing(ball.x, ball.y, '#e8a848', 48);
         spawnDust(ball.x, ball.y, 10, '219, 130, 75');
         ball.postPhysics = true;
-        ball.vx = (animEndX < goalBounds.x + goalBounds.width * 0.5 ? -1 : 1) * 2.2;
-        ball.vy = -2.4;
-        ball.ay = 0.22;
+        ball.vx = (animEndX < goalBounds.x + goalBounds.width * 0.5 ? -1 : 1) * 4.4;
+        ball.vy = -4.8;
+        ball.ay = 0.44;
         ball.spinSpeed = 0.35;
         loseLife('ШТАНГА БЫЛА, ПЕРЕБИВАЙ!', false);
     } else if (shotOutcome === 'SAVE') {
@@ -1157,7 +1175,7 @@ function finishShot() {
         playSound('save');
         hapticNotify('warning');
         setPortraitMood('proud');
-        spawnImpactRing(ball.x, ball.y, '#e8a848', 20);
+        spawnImpactRing(ball.x, ball.y, '#e8a848', 40);
         spawnDust(gkX + gkWidth * 0.5, goalFloorY, 8, '182, 152, 122');
 
         if (gkAnimTag === 'catch_center') {
@@ -1167,9 +1185,9 @@ function finishShot() {
         } else {
             ball.postPhysics = true;
             const sideDir = (animEndX >= gkAnimStartX + gkWidth * 0.5) ? 1 : -1;
-            ball.vx = sideDir * (2.4 + Math.random() * 1.3);
-            ball.vy = -2.3 - Math.random() * 1.1;
-            ball.ay = 0.20;
+            ball.vx = sideDir * (4.8 + Math.random() * 2.6);
+            ball.vy = -4.6 - Math.random() * 2.2;
+            ball.ay = 0.40;
             ball.spinSpeed = -sideDir * 0.35;
         }
 
@@ -1180,8 +1198,8 @@ function finishShot() {
     } else if (shotOutcome === 'OFF_TARGET') {
         ball.postPhysics = true;
         ball.vx = (animEndX - animStartX) * 0.035;
-        ball.vy = -1.4;
-        ball.ay = 0.16;
+        ball.vy = -2.8;
+        ball.ay = 0.32;
         if (selectedPower >= 68 && Math.random() < 0.4) {
             carAlarmBlinkUntil = performance.now() + 2200;
             playSound('alarm');
@@ -1192,9 +1210,9 @@ function finishShot() {
         }
     } else if (shotOutcome === 'MISS_BALL') {
         ball.postPhysics = true;
-        ball.vx = (Math.random() - 0.5) * 1.0;
-        ball.vy = -2.0;
-        ball.ay = 0.22;
+        ball.vx = (Math.random() - 0.5) * 2.0;
+        ball.vy = -4.0;
+        ball.ay = 0.44;
         playSound('miss');
         loseLife('МАХНУЛ МИМО МЯЧА!', false);
     }
@@ -1249,7 +1267,7 @@ function processGameOver(isWin) {
 }
 
 // ============================================================================
-// ОТРИСОВКА СЦЕН СТРОГО 1:1 В КООРДИНАТАХ 240x520
+// ОТРИСОВКА СЦЕН В НАТИВНОЙ СЕТКЕ 9:16 (576x1024)
 // ============================================================================
 function drawMenuScene(currentTime) {
     if (!assets.menu_bg.ready) {
@@ -1257,128 +1275,71 @@ function drawMenuScene(currentTime) {
         return;
     }
 
-    const img = assets.menu_bg.img; // 240x520
-    const drawY = Math.max(canvas.height - img.height, Math.min(0, Math.round((canvas.height - img.height) * 0.45)));
-    ctx.drawImage(img, 0, drawY);
+    const img = assets.menu_bg.img;
+    const isNative = img.width >= VIRTUAL_W;
+    const scale = isNative ? 1 : GAME_SCALE;
+    const drawW = img.width * scale;
+    const drawH = img.height * scale;
+    const drawX = Math.round((VIRTUAL_W - drawW) * 0.5);
+    const drawY = Math.max(canvas.height - drawH, Math.min(0, Math.round((canvas.height - drawH) * 0.45)));
 
-    const t = currentTime * 0.001;
-    ctx.save();
-    ctx.translate(0, drawY);
+    ctx.fillStyle = '#262038';
+    ctx.fillRect(0, 0, VIRTUAL_W, canvas.height);
+    ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
-    // 1. Тёплые плывущие облака в небе (32x32)
-    if (assets.menu_anim_sheet.ready) {
-        const fw = 32;
-        const fh = 32;
-        const clouds = [
-            { frame: 16, speed: 4.5, y: 12, off: 28,  alpha: 0.90 },
-            { frame: 17, speed: 3.1, y: 28, off: 145, alpha: 0.80 }
-        ];
-        for (let i = 0; i < clouds.length; i++) {
-            const c = clouds[i];
-            const cx = ((c.off + t * c.speed) % (VIRTUAL_W + fw)) - fw;
-            ctx.globalAlpha = c.alpha;
-            ctx.drawImage(assets.menu_anim_sheet.img, c.frame * fw, 0, fw, fh, Math.round(cx), c.y, fw, fh);
-        }
-        ctx.globalAlpha = 1;
-
-        // 2. Спуск мальчишки 1:1 по окнам лестничной площадки (y = 102, 154, 206, 258; x = 110..130)
-        const cycleDur = 7.4;
-        const cyc = t % cycleDur;
-        const stairWinYs = [102, 154, 206, 258];
-        const segDur = 1.32;
-
-        if (cyc < segDur * 4) {
-            const floorIdx = Math.floor(cyc / segDur);
-            const prog = (cyc - floorIdx * segDur) / segDur;
-            const winY = stairWinYs[floorIdx];
-            const dirRight = (floorIdx % 2 === 0);
-
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(110, winY, 20, 32);
-            ctx.clip();
-
-            const stepIdx = Math.floor(prog * 12) % 6;
-            const frameIdx = (dirRight ? 0 : 6) + stepIdx;
-            const sx = dirRight ? (98 + prog * 15) : (112 - prog * 15);
-            const sy = winY - 1 + prog * 8;
-            ctx.drawImage(assets.menu_anim_sheet.img, frameIdx * fw, 0, fw, fh, Math.round(sx), Math.round(sy), fw, fh);
-            ctx.restore();
-        } else {
-            // Выход из открытого подъезда x=109..131, y=304..360
-            const exitProg = (cyc - segDur * 4) / (cycleDur - segDur * 4);
-            const walkPhase = Math.min(1, exitProg / 0.58);
-            const frameIdx = walkPhase < 1 ? (12 + (Math.floor(exitProg * 14) % 4)) : 15;
-            const bx = 104;
-            const by = Math.round(326 + walkPhase * 12);
-            const fadeAlpha = exitProg > 0.85 ? Math.max(0, (1 - exitProg) / 0.15) : 1;
-
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(108, 304, 24, 62);
-            ctx.clip();
-            ctx.globalAlpha = fadeAlpha;
-            ctx.drawImage(assets.menu_anim_sheet.img, frameIdx * fw, 0, fw, fh, bx, by, fw, fh);
-            ctx.restore();
-        }
-
-        // Белые деревянные переплёты лестничных окон 1:1 поверх мальчишки
-        for (let i = 0; i < stairWinYs.length; i++) {
-            const sy = stairWinYs[i];
-            ctx.fillStyle = 'rgba(244, 204, 152, 0.12)';
-            ctx.fillRect(110, sy, 20, 32);
-            ctx.fillStyle = '#c6b2a8';
-            ctx.fillRect(119, sy, 2, 32);
-            ctx.fillRect(110, sy + 10, 20, 2);
-            ctx.fillStyle = '#f4e0c0';
-            ctx.fillRect(119, sy, 1, 32);
-            ctx.fillRect(110, sy + 10, 20, 1);
-        }
-    }
-
-    // 3. Бабки на лавочке и рыжий кот (64x36 x 4, строго 1:1)
+    // 1. Бабушки на лавочке и рыжий кот (350x269 x 4, 1:1 передний план справа)
     if (assets.menu_babushkas_sheet.ready) {
-        const bfw = 64;
-        const bfh = 36;
-        const bFrame = Math.floor(currentTime / 260) % 4;
-        ctx.drawImage(assets.menu_babushkas_sheet.img, bFrame * bfw, 0, bfw, bfh, 146, 338, bfw, bfh);
+        const bfw = MENU_BABUSHKAS_META.frameWidth;
+        const bfh = MENU_BABUSHKAS_META.frameHeight;
+        const bFrame = stepTagLoopFrame(MENU_BABUSHKAS_META.tags.chat, currentTime);
+        const bx = VIRTUAL_W - bfw - 4; // 222
+        const by = 616;
+        drawPixelDitherShadow(bx + 172, by + bfh - 10, 152, 14, 1);
+        ctx.drawImage(assets.menu_babushkas_sheet.img, bFrame * bfw, 0, bfw, bfh, bx, by, bfw, bfh);
     }
 
-    // 4. Мерцание лампочки подъезда и вечерние стрижи
-    const lampPulse = 0.08 + 0.04 * Math.sin(t * 2.8);
-    ctx.fillStyle = 'rgba(244, 188, 132, ' + lampPulse.toFixed(3) + ')';
-    ctx.fillRect(116, 304, 8, 6);
-
-    ctx.fillStyle = '#2e2a42';
-    for (let b = 0; b < 3; b++) {
-        const bx = ((t * (14 + b * 4) + b * 75) % 256) - 8;
-        const by = 18 + b * 12 + Math.sin(t * 2.5 + b) * 3;
-        const wing = Math.sin(t * 11 + b * 2) > 0 ? -1 : 1;
-        ctx.fillRect(Math.round(bx), Math.round(by), 2, 1);
-        ctx.fillRect(Math.round(bx - 1), Math.round(by + wing), 1, 1);
-        ctx.fillRect(Math.round(bx + 2), Math.round(by + wing), 1, 1);
+    // 2. Пацан с мячом (204x447 x 4, 1:1 передний план слева, не перекрывает бабушек)
+    if (assets.menu_hero_sheet.ready) {
+        const hfw = MENU_HERO_META.frameWidth;
+        const hfh = MENU_HERO_META.frameHeight;
+        const hFrame = stepTagLoopFrame(MENU_HERO_META.tags.idle, currentTime);
+        const hx = 8;
+        const hy = 438;
+        drawPixelDitherShadow(hx + 94, hy + hfh - 10, 62, 12, 1);
+        ctx.drawImage(assets.menu_hero_sheet.img, hFrame * hfw, 0, hfw, hfh, hx, hy, hfw, hfh);
     }
-
-    ctx.restore();
 }
 
 function drawBackgroundCover(img, currentTime = 0) {
-    // 1:1 отрисовка 240x520 фона двора; поляна (y=246) стыкуется с линией ног вратаря и штанг!
-    const goalGroundY = goalBounds.bottomY - 6;
-    const drawY = Math.max(canvas.height - img.height, Math.min(0, Math.round(goalGroundY - 246)));
-    ctx.drawImage(img, 0, drawY);
+    // 2x отрисовка фона двора 240x520 (или 1:1 для 540x960); поляна y=246 стыкуется с линией ног вратаря
+    const isNative540 = img.width >= VIRTUAL_W;
+    const scale = isNative540 ? 1 : GAME_SCALE;
+    const drawW = img.width * scale;
+    const drawH = img.height * scale;
+    const bgX = Math.round((VIRTUAL_W - drawW) * 0.5);
+    const goalGroundY = goalBounds.bottomY - 12;
+    const drawY = Math.max(canvas.height - drawH, Math.min(0, Math.round(goalGroundY - 246 * scale)));
+
+    if (bgX > 0) {
+        ctx.fillStyle = '#2b2436';
+        ctx.fillRect(0, 0, bgX + 2, canvas.height);
+        ctx.fillStyle = '#5e443c';
+        ctx.fillRect(bgX + drawW - 2, 0, VIRTUAL_W - (bgX + drawW) + 2, canvas.height);
+    }
+    ctx.drawImage(img, bgX, drawY, drawW, drawH);
 
     const t = currentTime * 0.001;
     ctx.save();
-    ctx.translate(0, drawY);
+    ctx.translate(bgX, drawY);
+    if (scale !== 1) ctx.scale(scale, scale);
 
-    // 1. Облака и птицы (32x16, строго 1:1)
+    // 1. Облака и птицы (32x16)
     if (assets.bg_anim_sheet.ready) {
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.lineTo(VIRTUAL_W, 0);
-        ctx.lineTo(VIRTUAL_W, 44);
+        ctx.lineTo(img.width, 0);
+        ctx.lineTo(img.width, 44);
         ctx.lineTo(186, 112);
         ctx.lineTo(54, 112);
         ctx.lineTo(0, 46);
@@ -1393,7 +1354,7 @@ function drawBackgroundCover(img, currentTime = 0) {
         ];
         for (let i = 0; i < cloudTracks.length; i++) {
             const c = cloudTracks[i];
-            const cx = ((c.off + t * c.speed) % (VIRTUAL_W + fw)) - fw;
+            const cx = ((c.off + t * c.speed) % (img.width + fw)) - fw;
             ctx.globalAlpha = c.alpha;
             ctx.drawImage(assets.bg_anim_sheet.img, c.frame * fw, 0, fw, fh, Math.round(cx), c.y, fw, fh);
         }
@@ -1511,14 +1472,16 @@ function drawFeet(currentTime) {
 
     const fw = FEET_SHEET_META.frameWidth;
     const fh = FEET_SHEET_META.frameHeight;
+    const dw = fw * GAME_SCALE;
+    const dh = fh * GAME_SCALE;
     const isLeft = feetAnim.tag.endsWith('_left');
-    const feetX = Math.round(VIRTUAL_W * 0.5 - (isLeft ? fw * 0.58 : fw * 0.42));
-    const feetY = canvas.height - fh + 2;
+    const feetX = Math.round(VIRTUAL_W * 0.5 - (isLeft ? dw * 0.58 : dw * 0.42));
+    const feetY = canvas.height - dh + 4;
 
     ctx.drawImage(
         assets.feet_sheet.img,
         frameIdx * fw, 0, fw, fh,
-        feetX, feetY, fw, fh
+        feetX, feetY, dw, dh
     );
 }
 
@@ -1548,28 +1511,31 @@ function drawPortrait(currentTime) {
 }
 
 function drawPixelDitherShadow(cx, cy, rx, ry, scaleFactor = 1) {
-    const effRx = Math.max(3, Math.round(rx * scaleFactor));
-    const effRy = Math.max(2, Math.round(ry * scaleFactor));
-    const x0 = Math.round(cx - effRx);
-    const x1 = Math.round(cx + effRx);
-    const y0 = Math.round(cy - effRy);
-    const y1 = Math.round(cy + effRy);
+    const step = GAME_SCALE;
+    const effRx = Math.max(6, Math.round(rx * scaleFactor));
+    const effRy = Math.max(4, Math.round(ry * scaleFactor));
+    const x0 = Math.round((cx - effRx) / step) * step;
+    const x1 = Math.round((cx + effRx) / step) * step;
+    const y0 = Math.round((cy - effRy) / step) * step;
+    const y1 = Math.round((cy + effRy) / step) * step;
 
     ctx.save();
     ctx.fillStyle = '#000000';
-    for (let py = y0; py <= y1; py++) {
+    for (let py = y0; py <= y1; py += step) {
         const ny = (py - cy) / effRy;
-        for (let px = x0; px <= x1; px++) {
+        for (let px = x0; px <= x1; px += step) {
             const nx = (px - cx) / effRx;
             const d2 = nx * nx + ny * ny;
             if (d2 > 1.0) continue;
-            const h = ((px * 73856093) ^ (py * 19349663)) & 15;
+            const gx = px / step;
+            const gy = py / step;
+            const h = ((gx * 73856093) ^ (gy * 19349663)) & 15;
             if (d2 <= 0.56) {
                 ctx.globalAlpha = 0.42;
-                ctx.fillRect(px, py, 1, 1);
+                ctx.fillRect(px, py, step, step);
             } else if (d2 <= 0.80 || h < 9) {
                 ctx.globalAlpha = 0.22;
-                ctx.fillRect(px, py, 1, 1);
+                ctx.fillRect(px, py, step, step);
             }
         }
     }
@@ -1655,11 +1621,11 @@ function gameLoop(currentTime) {
         ctx.strokeRect(goalBounds.x, goalBounds.y, goalBounds.width, goalBounds.height);
     }
 
-    // 3. Вратарь (80x52, строго 1:1)
+    // 3. Вратарь (80x52 в 2x -> 160x104)
     const prevGkX = gkX;
     if (gameState !== 'SHOT_ANIMATION' && gameState !== 'RESULT') {
         const center = goalBounds.x + (goalBounds.width - gkWidth) * 0.5;
-        const range = Math.max(8, (goalBounds.width - gkWidth - 22) * 0.5);
+        const range = Math.max(16, (goalBounds.width - gkWidth - 44) * 0.5);
         gkX = center + Math.sin(currentTime * 0.0025) * range;
     } else if (gameState === 'SHOT_ANIMATION') {
         gkX = gkAnimStartX + (gkAnimEndX - gkAnimStartX) * Math.min(animProgress * 1.5, 1);
@@ -1683,31 +1649,33 @@ function gameLoop(currentTime) {
         if (gameState === 'SHOT_ANIMATION' && actionProgress >= 0.14) {
             const airT = (actionProgress - 0.14) / 0.86;
             if (activeTagName.startsWith('dive_')) {
-                gkJumpOffsetY = -Math.sin(airT * Math.PI) * 14;
+                gkJumpOffsetY = -Math.sin(airT * Math.PI) * 28;
             } else if (activeTagName.startsWith('low_dive_')) {
-                gkJumpOffsetY = -Math.sin(airT * Math.PI) * 4;
+                gkJumpOffsetY = -Math.sin(airT * Math.PI) * 8;
             }
         }
     }
 
     const isStanding = (activeTagName === 'idle');
-    const gkBob = isStanding ? Math.round(Math.abs(Math.sin(currentTime * 0.008))) : 0;
-    const gkFootLine = goalBounds.bottomY - 6;
+    const gkBob = isStanding ? Math.round(Math.abs(Math.sin(currentTime * 0.008))) * GAME_SCALE : 0;
+    const gkFootLine = goalBounds.bottomY - 12;
     const gkBaseY = Math.round(gkFootLine - gkHeight + gkBob + gkJumpOffsetY);
 
     const gkAirLift = Math.max(0, -gkJumpOffsetY);
-    const gkShadowScale = Math.max(0.55, 1 - gkAirLift / 28);
+    const gkShadowScale = Math.max(0.55, 1 - gkAirLift / 56);
     const gkShadowWidthMul = activeTagName.includes('dive_') ? 1.35 : 1.0;
-    drawPixelDitherShadow(gkX + gkWidth * 0.5, gkFootLine, 13 * gkShadowWidthMul, 3, gkShadowScale);
+    drawPixelDitherShadow(gkX + gkWidth * 0.5, gkFootLine, 26 * gkShadowWidthMul, 6, gkShadowScale);
 
     if (assets.gk_sheet.ready) {
         const fw = GK_SHEET_META.frameWidth;
         const fh = GK_SHEET_META.frameHeight;
-        const drawX = Math.round(gkX + gkWidth * 0.5 - fw * 0.5);
+        const dw = fw * GAME_SCALE;
+        const dh = fh * GAME_SCALE;
+        const drawX = Math.round(gkX + gkWidth * 0.5 - dw * 0.5);
         ctx.drawImage(
             assets.gk_sheet.img,
             gkFrameIdx * fw, 0, fw, fh,
-            drawX, gkBaseY, fw, fh
+            drawX, gkBaseY, dw, dh
         );
     }
 
@@ -1716,9 +1684,9 @@ function gameLoop(currentTime) {
         const inner = getGoalInnerBounds();
         ctx.save();
         ctx.strokeStyle = 'rgba(232, 168, 72, 0.85)';
-        ctx.lineWidth = 1;
-        ctx.setLineDash([3, 3]);
-        ctx.strokeRect(Math.round(inner.minX) + 0.5, Math.round(inner.minY) + 0.5, Math.round(inner.maxX - inner.minX), Math.round(inner.maxY - inner.minY));
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.strokeRect(Math.round(inner.minX), Math.round(inner.minY), Math.round(inner.maxX - inner.minX), Math.round(inner.maxY - inner.minY));
         ctx.restore();
     }
 
@@ -1728,26 +1696,26 @@ function gameLoop(currentTime) {
     let shadowScale = 1.0;
     if (gameState === 'JUGGLING' || gameState === 'AIMING' || gameState === 'SELECT_SHOT' || gameState === 'POWER') {
         const distToGround = Math.max(0, groundLevel - ball.y);
-        shadowScale = Math.max(0.35, 1 - distToGround / 180);
+        shadowScale = Math.max(0.35, 1 - distToGround / 360);
     } else if (gameState === 'RECEPTION') {
         shadowY = goalBounds.bottomY + (groundLevel - goalBounds.bottomY) * receptionProgress;
-        shadowScale = (ball.size / ballBaseRadius) * Math.max(0.45, 1 - Math.max(0, shadowY - ball.y) / 130);
+        shadowScale = (ball.size / ballBaseRadius) * Math.max(0.45, 1 - Math.max(0, shadowY - ball.y) / 260);
     } else if (gameState === 'SHOT_ANIMATION') {
         const t = Math.min(1, animProgress);
-        shadowY = groundLevel + (goalBounds.bottomY - 6 - groundLevel) * t;
-        shadowScale = (ball.size / ballBaseRadius) * Math.max(0.45, 1 - Math.max(0, shadowY - ball.y) / 120);
+        shadowY = groundLevel + (goalBounds.bottomY - 12 - groundLevel) * t;
+        shadowScale = (ball.size / ballBaseRadius) * Math.max(0.45, 1 - Math.max(0, shadowY - ball.y) / 240);
     } else if (gameState === 'RESULT') {
-        shadowY = shotOutcome === 'MISS_BALL' ? groundLevel : (goalBounds.bottomY - 6);
+        shadowY = shotOutcome === 'MISS_BALL' ? groundLevel : (goalBounds.bottomY - 12);
         shadowScale = Math.max(0.35, ball.size / ballBaseRadius);
     }
-    drawPixelDitherShadow(shadowX, shadowY, ball.size * 0.9, Math.max(2, ball.size * 0.25), shadowScale);
+    drawPixelDitherShadow(shadowX, shadowY, ball.size * 0.9, Math.max(4, ball.size * 0.25), shadowScale);
 
     // 6. Пыль и ударные пиксельные кольца
     for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.x += p.vx * frameScale;
         p.y += p.vy * frameScale;
-        p.vy += 0.04 * frameScale;
+        p.vy += 0.08 * frameScale;
         p.alpha -= (1 / p.life) * dt;
         if (p.alpha <= 0) { particles.splice(i, 1); continue; }
         ctx.fillStyle = 'rgba(' + (p.color || '182, 152, 122') + ', ' + p.alpha.toFixed(2) + ')';
@@ -1756,13 +1724,13 @@ function gameLoop(currentTime) {
 
     for (let i = impactRings.length - 1; i >= 0; i--) {
         const r = impactRings[i];
-        r.r += (r.maxR - r.r) * Math.min(1, 0.24 * frameScale) + 0.4 * frameScale;
+        r.r += (r.maxR - r.r) * Math.min(1, 0.24 * frameScale) + 0.8 * frameScale;
         r.alpha -= dt * 3.0;
         if (r.alpha <= 0) { impactRings.splice(i, 1); continue; }
         ctx.save();
         ctx.strokeStyle = r.color;
         ctx.globalAlpha = Math.max(0, r.alpha);
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.ellipse(Math.round(r.x), Math.round(r.y), Math.round(r.r), Math.round(r.r * 0.45), 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -1773,11 +1741,11 @@ function gameLoop(currentTime) {
     if (gameState === 'RECEPTION') {
         receptionProgress = Math.min(1, receptionProgress + simDt * 0.34);
         const easeOut = 1 - Math.pow(1 - receptionProgress, 2);
-        const lobArc = Math.sin(receptionProgress * Math.PI) * 28;
-        const hoverBounce = receptionProgress >= 1 ? Math.abs(Math.sin(currentTime * 0.006)) * 6 : 0;
+        const lobArc = Math.sin(receptionProgress * Math.PI) * 56;
+        const hoverBounce = receptionProgress >= 1 ? Math.abs(Math.sin(currentTime * 0.006)) * 12 : 0;
 
         ball.y = receptionStartY + (receptionTargetY - receptionStartY) * easeOut - lobArc - hoverBounce;
-        ball.x = (VIRTUAL_W * 0.5) + Math.sin(receptionProgress * Math.PI * 2) * 7;
+        ball.x = (VIRTUAL_W * 0.5) + Math.sin(receptionProgress * Math.PI * 2) * 14;
         ball.size = BALL_START_RADIUS + (ballBaseRadius - BALL_START_RADIUS) * easeOut;
         ball.spinPhase = (ball.spinPhase + ball.spinSpeed * simScale) % BALL_SHEET_META.frameCount;
         ball.rotation += 0.04 * simScale;
@@ -1805,7 +1773,7 @@ function gameLoop(currentTime) {
         ball.rotation += ball.vx * 0.045 * simScale;
         ball.spinPhase = (ball.spinPhase + Math.abs(ball.spinSpeed) * simScale + BALL_SHEET_META.frameCount) % BALL_SHEET_META.frameCount;
 
-        if (!inHitStop && Math.hypot(ball.vx, ball.vy) > 2.2) {
+        if (!inHitStop && Math.hypot(ball.vx, ball.vy) > 4.4) {
             ballTrail.push({ x: ball.x, y: ball.y, size: ball.size * 0.78, alpha: 0.22 });
             if (ballTrail.length > 4) ballTrail.shift();
         }
@@ -1827,9 +1795,9 @@ function gameLoop(currentTime) {
             if (ball.vy < 0) ball.vy *= -0.45;
         }
 
-        // Компактные боковые маркеры зон чеканки (БЕЗ пунктира на всю ширину поля!)
+        // Компактные боковые маркеры зон чеканки
         const zones = getJuggleZones();
-        const ballReady = ball.y >= zones.kneeTop && ball.vy >= -1.0;
+        const ballReady = ball.y >= zones.kneeTop && ball.vy >= -2.0;
         const inKnee = ballReady && ball.y < zones.footTop;
         const inFoot = ballReady && ball.y >= zones.footTop && ball.y < zones.idealTop;
         const inIdeal = ballReady && ball.y >= zones.idealTop;
@@ -1837,11 +1805,11 @@ function gameLoop(currentTime) {
         const drawSideZoneTick = (yPos, label, col, active) => {
             ctx.fillStyle = col;
             ctx.globalAlpha = active ? 0.95 : 0.48;
-            ctx.fillRect(0, yPos, active ? 10 : 6, 1);
-            ctx.fillRect(VIRTUAL_W - (active ? 10 : 6), yPos, active ? 10 : 6, 1);
-            ctx.font = '6px "Press Start 2P", monospace';
+            ctx.fillRect(0, yPos, active ? 20 : 12, 2);
+            ctx.fillRect(VIRTUAL_W - (active ? 20 : 12), yPos, active ? 20 : 12, 2);
+            ctx.font = '12px "Press Start 2P", monospace';
             ctx.textAlign = 'right';
-            ctx.fillText(label, VIRTUAL_W - 2, yPos + 8);
+            ctx.fillText(label, VIRTUAL_W - 4, yPos + 16);
         };
 
         ctx.save();
@@ -1852,13 +1820,13 @@ function gameLoop(currentTime) {
         // Аккуратная засечка центра (Л | П) у нижней кромки
         ctx.globalAlpha = 0.35;
         ctx.fillStyle = '#f4e0c0';
-        ctx.fillRect(Math.round(VIRTUAL_W * 0.5), groundLevel - 8, 1, 8);
+        ctx.fillRect(Math.round(VIRTUAL_W * 0.5), groundLevel - 16, 2, 16);
         ctx.restore();
 
         drawFeet(currentTime);
 
         ctx.fillStyle = 'rgba(200, 68, 56, 0.55)';
-        ctx.fillRect(0, groundLevel, VIRTUAL_W, 2);
+        ctx.fillRect(0, groundLevel, VIRTUAL_W, 4);
         if (ball.y + (ball.size * 0.45) > groundLevel) {
             playSound('miss');
             loseLife('УРОНИЛ МЯЧ НА ЗЕМЛЮ!');
@@ -1866,7 +1834,7 @@ function gameLoop(currentTime) {
     }
 
     if (gameState === 'AIMING' || gameState === 'SELECT_SHOT' || gameState === 'POWER') {
-        ball.y = ball.hoverBaseY + Math.sin(currentTime * 0.0055) * 3;
+        ball.y = ball.hoverBaseY + Math.sin(currentTime * 0.0055) * 6;
         ball.spinPhase = (ball.spinPhase + ball.spinSpeed * simScale) % BALL_SHEET_META.frameCount;
         ball.rotation += 0.015 * simScale;
     }
@@ -1875,13 +1843,13 @@ function gameLoop(currentTime) {
         const tx = Math.round(targetGoalX);
         const ty = Math.round(targetGoalY);
         ctx.fillStyle = '#c84438';
-        ctx.fillRect(tx - 4, ty - 4, 8, 8);
+        ctx.fillRect(tx - 8, ty - 8, 16, 16);
         ctx.strokeStyle = '#f4e0c0';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(tx - 4.5, ty - 4.5, 9, 9);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(tx - 9, ty - 9, 18, 18);
         ctx.fillStyle = '#f4e0c0';
-        ctx.fillRect(tx - 2, ty, 5, 1);
-        ctx.fillRect(tx, ty - 2, 1, 5);
+        ctx.fillRect(tx - 4, ty, 10, 2);
+        ctx.fillRect(tx, ty - 4, 2, 10);
     }
 
     if (gameState === 'POWER') {
@@ -1914,7 +1882,7 @@ function gameLoop(currentTime) {
 
             ball.x = animStartX + (animEndX - animStartX) * easedT + curveOffset;
             ball.y = animStartY + (animEndY - animStartY) * easedT - arcOffset;
-            const endSize = 7;
+            const endSize = 14;
             ball.size = ballBaseRadius - (ballBaseRadius - endSize) * easedT;
 
             if (!inHitStop) {
@@ -1932,7 +1900,7 @@ function gameLoop(currentTime) {
     if (gameState === 'RESULT' && ball.postPhysics) {
         const floorY = shotOutcome === 'MISS_BALL'
             ? groundLevel - ball.size * 0.5
-            : (goalBounds.bottomY - 6 - ball.size * 0.4);
+            : (goalBounds.bottomY - 12 - ball.size * 0.4);
         ball.vy += ball.ay * simScale;
         ball.x += ball.vx * simScale;
         ball.y += ball.vy * simScale;
@@ -1994,7 +1962,7 @@ function gameLoop(currentTime) {
     // Всплывающие тексты на поле
     if (floatingTexts.length > 0) {
         ctx.save();
-        ctx.font = '6px "Press Start 2P", monospace';
+        ctx.font = '12px "Press Start 2P", monospace';
         ctx.textAlign = 'center';
         for (let i = floatingTexts.length - 1; i >= 0; i--) {
             const ft = floatingTexts[i];
@@ -2003,7 +1971,7 @@ function gameLoop(currentTime) {
             if (ft.life <= 0) { floatingTexts.splice(i, 1); continue; }
             ctx.globalAlpha = Math.min(1, ft.life / (ft.maxLife * 0.45));
             ctx.fillStyle = '#141014';
-            ctx.fillText(ft.text, Math.round(ft.x) + 1, Math.round(ft.y) + 1);
+            ctx.fillText(ft.text, Math.round(ft.x) + 2, Math.round(ft.y) + 2);
             ctx.fillStyle = ft.color;
             ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
         }
