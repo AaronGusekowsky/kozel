@@ -221,28 +221,12 @@ function tickAmbientAudio(nowMs) {
 }
 
 // ============================================================================
-// ПИКСЕЛЬНЫЕ ЖИЗНИ (3 мяча SVG без эмодзи) И СЕГМЕНТИРОВАННЫЕ ШКАЛЫ
+// ПИКСЕЛЬНЫЕ ЖИЗНИ (3 мяча 56x56 в 0.5x = 28x28) И СЕГМЕНТИРОВАННЫЕ ШКАЛЫ
 // ============================================================================
 function buildBallIconSvg(active) {
-    if (active) {
-        return `<svg class="pixel-life-ball" viewBox="0 0 12 12" shape-rendering="crispEdges">
-            <rect x="3" y="1" width="6" height="1" fill="#141014"/>
-            <rect x="2" y="2" width="1" height="1" fill="#141014"/><rect x="9" y="2" width="1" height="1" fill="#141014"/>
-            <rect x="1" y="3" width="1" height="6" fill="#141014"/><rect x="10" y="3" width="1" height="6" fill="#141014"/>
-            <rect x="2" y="9" width="1" height="1" fill="#141014"/><rect x="9" y="9" width="1" height="1" fill="#141014"/>
-            <rect x="3" y="10" width="6" height="1" fill="#141014"/>
-            <rect x="3" y="2" width="6" height="8" fill="#f4e0c0"/><rect x="2" y="3" width="8" height="6" fill="#f4e0c0"/>
-            <rect x="6" y="7" width="3" height="2" fill="#93685e"/><rect x="8" y="5" width="2" height="3" fill="#93685e"/>
-            <rect x="4" y="4" width="3" height="3" fill="#c84438"/><rect x="5" y="3" width="2" height="1" fill="#e8a848"/>
-            <rect x="3" y="3" width="1" height="2" fill="#2c6098"/>
-        </svg>`;
-    }
-    return `<svg class="pixel-life-ball" viewBox="0 0 12 12" shape-rendering="crispEdges">
-        <rect x="3" y="1" width="6" height="1" fill="#412923"/>
-        <rect x="1" y="3" width="1" height="6" fill="#412923"/><rect x="10" y="3" width="1" height="6" fill="#412923"/>
-        <rect x="3" y="10" width="6" height="1" fill="#412923"/>
-        <rect x="3" y="2" width="6" height="8" fill="#2b2232"/><rect x="2" y="3" width="8" height="6" fill="#2b2232"/>
-    </svg>`;
+    const src = active ? 'assets/life_ball.png' : 'assets/life_ball_off.png';
+    const alt = active ? 'Попытка' : 'Использовано';
+    return `<img class="pixel-life-ball" src="${src}?v=${ASSET_VERSION}" alt="${alt}">`;
 }
 
 const TIMING_SEG_COUNT = 20;
@@ -374,7 +358,7 @@ const MENU_HERO_META = {
     }
 };
 
-const ASSET_VERSION = '44';
+const ASSET_VERSION = '45';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
