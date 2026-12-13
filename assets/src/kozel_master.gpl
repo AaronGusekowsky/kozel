@@ -1,0 +1,49 @@
+GIMP Palette
+Name: Kozel Master 2000s (Punch Club 2)
+Columns: 8
+# Master Palette extracted from assets/gk_portrait_sheet.png + 8 muted background tones
+#
+# --- Outlines & Deep Shadows (Portrait) ---
+ 20  16  20	Outline #141014
+ 28  34  49	Slate Dark #1c2231
+ 34  20  18	Pupil Dark #221412
+ 48  18  22	Mouth Deep #301216
+ 54  34  38	Sel-Out Plum #362226
+ 50  26  18	Brow Shadow #321a12
+ 65  41  35	Hair/Umber Dark #412923
+ 86  46  28	Brow Mid #562e1c
+# --- Skin, Hair & Warm Highlights (Portrait) ---
+ 97  48  33	Skin/Hair Deep #613021
+107  58  36	Hair Mid #6b3a24
+142  68  47	Skin Shadow Warm #8e442f
+191 107  69	Skin Mid-Dark #bf6b45
+219 130  75	Sunset Amber Mid #db824b
+225 151 101	Skin Midtone #e19765
+241 173 117	Skin Warm Lit #f1ad75
+244 188 132	Skin Golden Rim #f4bc84
+# --- Jacket Red, Mouth & Accents (Portrait) ---
+118  18  22	Vein Dark #761216
+122  24  29	Jacket Crimson Dark #7a181d
+190  49  38	Jacket Red Mid #be3126
+236  48  44	Angry Accent #ec302c
+196  76  74	Tongue Rose #c44c4a
+255 222  82	Spark Gold #ffde52
+# --- Whites, Cloth & Cool Twilight Rim (Portrait) ---
+147 104  94	Warm Taupe Shadow #93685e
+205 179 151	Stripe Cream #cdb397
+198 190 198	Sclera Shadow #c6bec6
+244 240 232	Warm White #f4f0e8
+ 34  72 124	Sweat Outline #22487c
+ 44  96 152	Rim Indigo #2c6098
+ 72 162 224	Rim Sky Blue #48a2e0
+140 218 255	Rim Cyan Bright #8cdaff
+224 248 255	Sweat Highlight #e0f8ff
+# --- Muted Background Tones (8 calm low-contrast colors) ---
+ 62  58  78	BG Asphalt Shadow #3e3a4e
+112  92  86	BG Asphalt Sunlit #705c56
+ 64  76  52	BG Birch Shadow #404c34
+102 118  56	BG Birch Mid #667638
+146 158  76	BG Birch Sunlit #929e4c
+154  90  62	BG Muted Rust #9a5a3e
+ 64  54  86	BG Sunset Dusk Sky #403656
+214 140 106	BG Sunset Peach Sky #d68c6a
