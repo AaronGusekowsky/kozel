@@ -463,9 +463,10 @@ html, body {
     height: calc(100% + 4px);
     background: var(--pc-text);
     border: 1px solid var(--pc-shadow);
-    left: 0%;
+    left: 0;
     top: -2px;
-    transform: translateX(-50%);
+    transform: translate3d(0, 0, 0) translateX(-50%);
+    will-change: transform;
     z-index: 10;
 }
 #timer {
@@ -612,4 +613,6 @@ html, body {
     border: 1px solid var(--pc-shadow);
     left: -2px;
     top: 0;
+    transform: translate3d(0, 0, 0);
+    will-change: transform;
 }

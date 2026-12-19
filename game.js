@@ -25,6 +25,7 @@ const endRank = document.getElementById('end-rank');
 const endDesc = document.getElementById('end-desc');
 
 const uiTimingContainer = document.getElementById('timing-container');
+const uiTimingBar = document.getElementById('timing-bar');
 const uiTimingSegments = document.getElementById('timing-segments');
 const uiCursor = document.getElementById('timing-cursor');
 const uiTimer = document.getElementById('timer');
@@ -44,6 +45,7 @@ const btnRight = document.getElementById('btn-right');
 const btnShoot = document.getElementById('btn-shoot');
 const shotMenu = document.getElementById('shot-menu');
 const powerContainer = document.getElementById('power-container');
+const uiPowerBar = document.getElementById('power-bar');
 const uiPowerSegments = document.getElementById('power-segments');
 const powerCursor = document.getElementById('power-cursor');
 
@@ -59,26 +61,45 @@ const kozelSpans = [
     document.getElementById('k-4')
 ];
 
+// Безопасная обёртка над localStorage (защита от SecurityError / QuotaExceededError)
+function safeStorageGet(key) {
+    try {
+        return localStorage.getItem(key);
+    } catch (_) {
+        return null;
+    }
+}
+function safeStorageSet(key, val) {
+    try {
+        localStorage.setItem(key, val);
+    } catch (_) {}
+}
+
 // ============================================================================
 // ЗВУКОВОЙ ДВИЖОК (Web Audio API: синтез ударов, штанги, сирены, эмбиента)
 // ============================================================================
-let soundMuted = localStorage.getItem('kozel_muted') === '1';
+let soundMuted = safeStorageGet('kozel_muted') === '1';
 let audioCtx = null;
+let masterGain = null;
 let noiseBuffer = null;
 let nextAmbientAt = 0;
 
 function ensureAudio() {
-    if (soundMuted) return null;
     if (!audioCtx) {
+        if (soundMuted) return null;
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return null;
         audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = soundMuted ? 0 : 1;
+        masterGain.connect(audioCtx.destination);
         // Генерация короткого буфера шума для шлепка мяча и пыли
         const len = Math.floor(audioCtx.sampleRate * 0.25);
         noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
         const data = noiseBuffer.getChannelData(0);
         for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     }
+    if (soundMuted) return null;
     if (audioCtx.state === 'suspended') {
         audioCtx.resume().catch(() => {});
     }
@@ -101,7 +122,10 @@ if (btnSoundToggle) {
     btnSoundToggle.addEventListener('click', (e) => {
         e.stopPropagation();
         soundMuted = !soundMuted;
-        localStorage.setItem('kozel_muted', soundMuted ? '1' : '0');
+        safeStorageSet('kozel_muted', soundMuted ? '1' : '0');
+        if (masterGain && audioCtx) {
+            masterGain.gain.setValueAtTime(soundMuted ? 0 : 1, audioCtx.currentTime);
+        }
         renderSoundButtonIcon();
         if (!soundMuted) {
             ensureAudio();
@@ -125,7 +149,7 @@ function playTone(freqStart, freqEnd, duration, type = 'triangle', gainPeak = 0.
     gain.gain.linearRampToValueAtTime(gainPeak, t0 + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
     osc.connect(gain);
-    gain.connect(ac.destination);
+    gain.connect(masterGain || ac.destination);
     osc.start(t0);
     osc.stop(t0 + duration + 0.02);
 }
@@ -145,7 +169,7 @@ function playNoiseBurst(filterFreq, duration, gainPeak = 0.1) {
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
     src.connect(flt);
     flt.connect(gain);
-    gain.connect(ac.destination);
+    gain.connect(masterGain || ac.destination);
     src.start(t0);
     src.stop(t0 + duration + 0.01);
 }
@@ -221,12 +245,57 @@ function tickAmbientAudio(nowMs) {
 }
 
 // ============================================================================
-// ПИКСЕЛЬНЫЕ ЖИЗНИ (3 мяча 56x56 в 0.5x = 28x28) И СЕГМЕНТИРОВАННЫЕ ШКАЛЫ
+// ПИКСЕЛЬНЫЕ ЖИЗНИ (3 постоянных img 56x56 в 0.5x = 28x28) И СЕГМЕНТИРОВАННЫЕ ШКАЛЫ
 // ============================================================================
-function buildBallIconSvg(active) {
-    const src = active ? 'assets/life_ball.png' : 'assets/life_ball_off.png';
-    const alt = active ? 'Попытка' : 'Использовано';
-    return `<img class="pixel-life-ball" src="${src}?v=${ASSET_VERSION}" alt="${alt}">`;
+const lifeBallEls = [];
+let lastRenderedLives = -1;
+let lastRenderedRespect = -1;
+let lastRenderedKozel = -1;
+let lastTimerText = '';
+let lastTimerColor = '';
+let lastPowerActiveCount = -1;
+let timingBarTrackW = 0;
+let powerBarTrackH = 0;
+
+function initLifeBalls() {
+    if (!uiLivesCount || lifeBallEls.length > 0) return;
+    for (let i = 0; i < 3; i++) {
+        const img = document.createElement('img');
+        img.className = 'pixel-life-ball';
+        img.src = 'assets/life_ball.png?v=' + ASSET_VERSION;
+        img.alt = 'Попытка';
+        uiLivesCount.appendChild(img);
+        lifeBallEls.push(img);
+    }
+}
+
+function updateBarMetrics() {
+    if (uiTimingBar && uiTimingBar.clientWidth > 0) {
+        timingBarTrackW = uiTimingBar.clientWidth;
+    }
+    if (uiPowerBar && uiPowerBar.clientHeight > 0) {
+        powerBarTrackH = Math.max(0, uiPowerBar.clientHeight - 4);
+    }
+}
+
+function setTimingCursorPos(pct) {
+    if (!uiCursor) return;
+    if (timingBarTrackW > 0) {
+        const px = (pct / 100) * timingBarTrackW;
+        uiCursor.style.transform = `translate3d(${px.toFixed(1)}px, 0, 0) translateX(-50%)`;
+    } else {
+        uiCursor.style.left = pct + '%';
+    }
+}
+
+function setPowerCursorPos(pct) {
+    if (!powerCursor) return;
+    if (powerBarTrackH > 0) {
+        const py = ((100 - pct) / 100) * powerBarTrackH;
+        powerCursor.style.transform = `translate3d(0, ${py.toFixed(1)}px, 0)`;
+    } else {
+        powerCursor.style.top = (100 - pct) + '%';
+    }
 }
 
 const TIMING_SEG_COUNT = 20;
@@ -235,6 +304,7 @@ const timingSegEls = [];
 const powerSegEls = [];
 
 function initSegmentedBars() {
+    initLifeBalls();
     if (uiTimingSegments && timingSegEls.length === 0) {
         for (let i = 0; i < TIMING_SEG_COUNT; i++) {
             const el = document.createElement('div');
@@ -263,6 +333,8 @@ function initSegmentedBars() {
 
 function updatePowerSegmentsUI(pct) {
     const activeCount = Math.round((pct / 100) * POWER_SEG_COUNT);
+    if (activeCount === lastPowerActiveCount) return;
+    lastPowerActiveCount = activeCount;
     for (let i = 0; i < POWER_SEG_COUNT; i++) {
         const el = powerSegEls[i];
         if (!el) continue;
@@ -272,13 +344,11 @@ function updatePowerSegmentsUI(pct) {
 }
 
 // ============================================================================
-// ЗАГРУЗКА ЕДИНЫХ 1x АССЕТОВ (Виртуальный холст шириной 240px, БЕЗ gk.png)
+// ЗАГРУЗКА ЕДИНЫХ АССЕТОВ (Сетка 9:16 576x1024, БЕЗ gk.png и неиспользуемых листов)
 // ============================================================================
 const assets = {
     bg: { img: new Image(), ready: false },
-    bg_anim_sheet: { img: new Image(), ready: false },
     menu_bg: { img: new Image(), ready: false },
-    menu_anim_sheet: { img: new Image(), ready: false },
     menu_babushkas_sheet: { img: new Image(), ready: false },
     menu_hero_sheet: { img: new Image(), ready: false },
     goals: { img: new Image(), ready: false },
@@ -293,11 +363,6 @@ const BALL_SHEET_META = {
     frameWidth: 36,
     frameHeight: 36,
     frameCount: 6
-};
-
-const BG_ANIM_META = {
-    frameWidth: 32,
-    frameHeight: 16
 };
 
 const PORTRAIT_META = {
@@ -358,13 +423,19 @@ const MENU_HERO_META = {
     }
 };
 
-const ASSET_VERSION = '45';
+const ASSET_VERSION = '46';
 
 Object.keys(assets).forEach(key => {
     assets[key].img.onload = () => {
         assets[key].ready = true;
         if (key === 'goals' || key === 'gk_sheet') {
             updateScreenMetrics();
+        }
+        if (key === 'gk_portrait_sheet') {
+            lastPortraitFrameIdx = -1;
+        }
+        if (key === 'menu_bg' || key === 'menu_babushkas_sheet' || key === 'menu_hero_sheet' || key === 'bg') {
+            sceneDirty = true;
         }
     };
     assets[key].img.src = 'assets/' + key + '.png?v=' + ASSET_VERSION;
@@ -390,7 +461,6 @@ let gkHeight = 152;
 let gkX = 0;
 let gkAnimStartX = 0;
 let gkAnimEndX = 0;
-let gkVelocityX = 0;
 
 let groundLevel = 838;
 let ceilingLevel = 276;
@@ -402,8 +472,6 @@ let particles = [];
 let ballTrail = [];
 let impactRings = [];
 let floatingTexts = [];
-let footKickLeft = 0;
-let footKickRight = 0;
 let footCooldownUntil = { left: 0, right: 0 };
 const JUGGLE_WHIFF_COOLDOWN_MS = 450;
 const JUGGLE_OTHER_FOOT_STUMBLE_MS = 220;
@@ -412,11 +480,16 @@ const JUGGLE_CENTER_TOLERANCE = 20;
 let feetAnim = { tag: null, startTime: 0 };
 let gkAnimTag = 'idle';
 let gkPortraitMood = 'focused';
+let lastPortraitFrameIdx = -1;
+let lastMenuBabushkasFrame = -1;
+let lastMenuHeroFrame = -1;
+let sceneDirty = true;
 let letterTimers = [];
 let messageVisible = false;
 let lastMessageAt = 0;
 let carAlarmBlinkUntil = 0;
 let momCallShown = false;
+let winFinishTime = null;
 
 function showMessage(text, color = '#e8a848') {
     uiMessage.innerText = text;
@@ -496,7 +569,7 @@ let roundTimerId = null;
 
 let ball = {
     x: 288, y: 420, size: 32,
-    vx: 0, vy: 0, sizeSpeed: 0, ay: 0,
+    vx: 0, vy: 0, ay: 0,
     rotation: 0, spinPhase: 0, spinSpeed: 0.08,
     scaleX: 1, scaleY: 1, hoverBaseY: 0, postPhysics: false
 };
@@ -567,6 +640,8 @@ function updateScreenMetrics() {
             targetGoalY = Math.max(inner.minY, Math.min(inner.maxY, targetGoalY));
         }
     }
+    updateBarMetrics();
+    sceneDirty = true;
 }
 
 window.addEventListener('resize', updateScreenMetrics);
@@ -590,13 +665,15 @@ function resetVisualEffects() {
     ballTrail = [];
     impactRings = [];
     floatingTexts = [];
-    footKickLeft = 0;
-    footKickRight = 0;
     feetAnim.tag = null;
     feetAnim.startTime = 0;
     gkAnimTag = 'idle';
     ball.postPhysics = false;
     carAlarmBlinkUntil = 0;
+    lastPortraitFrameIdx = -1;
+    lastMenuBabushkasFrame = -1;
+    lastMenuHeroFrame = -1;
+    sceneDirty = true;
     uiLetterPopup.style.display = 'none';
     uiLetterPopup.classList.remove('animate');
     kozelSpans.forEach(sp => sp.classList.remove('pop'));
@@ -635,35 +712,58 @@ function startNewGame() {
     respect = 0;
     kozelLetters = 0;
     momCallShown = false;
+    winFinishTime = null;
     gameStartTime = performance.now();
     lastFrameTime = performance.now();
+    lastRenderedLives = -1;
+    lastRenderedRespect = -1;
+    lastRenderedKozel = -1;
     updateScreenMetrics();
     updateUI();
     startReception();
 }
 
 function updateUI() {
-    uiRespectScore.innerText = respect;
-    let html = '';
-    for (let i = 0; i < 3; i++) {
-        html += buildBallIconSvg(i < lives);
+    if (respect !== lastRenderedRespect) {
+        lastRenderedRespect = respect;
+        uiRespectScore.textContent = respect;
     }
-    uiLivesCount.innerHTML = html;
-    for (let i = 0; i < 5; i++) {
-        if (i < kozelLetters) kozelSpans[i].classList.add('active');
-        else kozelSpans[i].classList.remove('active');
+    if (lives !== lastRenderedLives) {
+        lastRenderedLives = lives;
+        if (lifeBallEls.length === 0) initLifeBalls();
+        for (let i = 0; i < lifeBallEls.length; i++) {
+            const active = i < lives;
+            const nextSrc = (active ? 'assets/life_ball.png?v=' : 'assets/life_ball_off.png?v=') + ASSET_VERSION;
+            if (lifeBallEls[i].getAttribute('src') !== nextSrc) {
+                lifeBallEls[i].setAttribute('src', nextSrc);
+                lifeBallEls[i].alt = active ? 'Попытка' : 'Использовано';
+            }
+        }
+    }
+    if (kozelLetters !== lastRenderedKozel) {
+        lastRenderedKozel = kozelLetters;
+        for (let i = 0; i < 5; i++) {
+            if (i < kozelLetters) kozelSpans[i].classList.add('active');
+            else kozelSpans[i].classList.remove('active');
+        }
     }
 }
 
 function saveRecord(newRespect, timeTaken) {
-    const rawRespect = localStorage.getItem('kozel_respect');
-    const bestRespect = rawRespect !== null ? Number(rawRespect) : 0;
-    if (newRespect > bestRespect) localStorage.setItem('kozel_respect', String(newRespect));
+    const rawRespect = safeStorageGet('kozel_respect');
+    const parsedRespect = rawRespect !== null ? Number(rawRespect) : 0;
+    const bestRespect = Number.isFinite(parsedRespect) ? parsedRespect : 0;
+    if (Number.isFinite(newRespect) && newRespect > bestRespect) {
+        safeStorageSet('kozel_respect', String(newRespect));
+    }
 
     if (typeof timeTaken === 'number' && Number.isFinite(timeTaken)) {
-        const rawTime = localStorage.getItem('kozel_time');
-        const bestTime = rawTime !== null ? Number(rawTime) : Infinity;
-        if (timeTaken < bestTime) localStorage.setItem('kozel_time', String(timeTaken));
+        const rawTime = safeStorageGet('kozel_time');
+        const parsedTime = rawTime !== null ? Number(rawTime) : Infinity;
+        const bestTime = Number.isFinite(parsedTime) ? parsedTime : Infinity;
+        if (timeTaken < bestTime) {
+            safeStorageSet('kozel_time', String(timeTaken));
+        }
     }
 }
 
@@ -680,9 +780,12 @@ document.getElementById('btn-menu-rules').addEventListener('click', () => {
 document.getElementById('btn-menu-records').addEventListener('click', () => {
     ensureAudio(); playSound('tick');
     modalRules.style.display = 'none';
-    recRespect.innerText = localStorage.getItem('kozel_respect') || 0;
-    const bTime = localStorage.getItem('kozel_time');
-    recTime.innerText = bTime !== null ? bTime : '--';
+    const rawBest = safeStorageGet('kozel_respect');
+    const parsedBest = rawBest !== null ? Number(rawBest) : 0;
+    recRespect.innerText = Number.isFinite(parsedBest) ? parsedBest : 0;
+    const bTime = safeStorageGet('kozel_time');
+    const parsedTime = bTime !== null ? Number(bTime) : NaN;
+    recTime.innerText = Number.isFinite(parsedTime) ? parsedTime : '--';
     modalRecords.style.display = 'block';
 });
 document.querySelectorAll('.btn-close-modal').forEach(btn => {
@@ -704,8 +807,13 @@ function startReception() {
     setPortraitMood('focused');
     uiLetterPopup.style.display = 'none';
     timeLeft = 10.0;
+    particles = [];
+    impactRings = [];
+    floatingTexts = [];
     ballTrail = [];
     ball.postPhysics = false;
+    lastTimerText = '';
+    lastTimerColor = '';
 
     ball.x = VIRTUAL_W * 0.5;
     receptionStartY = goalBounds.bottomY - 12;
@@ -726,6 +834,8 @@ function startReception() {
     cursor.speed = 1.3;
 
     uiTimingContainer.style.display = 'block';
+    updateBarMetrics();
+    setTimingCursorPos(cursor.pos);
     uiJuggling.style.display = 'none';
     shotMenu.style.display = 'none';
     powerContainer.style.display = 'none';
@@ -747,8 +857,7 @@ function getJuggleZones() {
     const kneeTop = Math.round(Math.min(groundLevel - 104, Math.max(minBelowGoal, desiredKneeTop)));
     const footTop = Math.round(groundLevel - Math.min(108, Math.max(76, (groundLevel - kneeTop) * 0.58)));
     const idealTop = Math.round(groundLevel - Math.min(52, Math.max(36, (groundLevel - kneeTop) * 0.30)));
-    const dropY = groundLevel - ball.size * 0.45;
-    return { kneeTop, footTop, idealTop, dropY };
+    return { kneeTop, footTop, idealTop };
 }
 
 function resetFootCooldowns() {
@@ -818,12 +927,10 @@ function startJuggling(isPerfect) {
 
 function playFootAnimation(foot, isKnee) {
     if (foot === 'left') {
-        footKickLeft = 24;
         feetAnim.tag = isKnee ? 'knee_left' : 'foot_left';
         feetAnim.startTime = performance.now();
         spawnDust(VIRTUAL_W * 0.5 - 48, groundLevel + 8, isKnee ? 3 : 5);
     } else {
-        footKickRight = 24;
         feetAnim.tag = isKnee ? 'knee_right' : 'foot_right';
         feetAnim.startTime = performance.now();
         spawnDust(VIRTUAL_W * 0.5 + 48, groundLevel + 8, isKnee ? 3 : 5);
@@ -931,8 +1038,9 @@ btnRight.addEventListener('pointerdown', (e) => {
 });
 btnShoot.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
+    if (gameState !== 'JUGGLING') return;
     playSound('tick');
-    if (gameState === 'JUGGLING') startAimingPhase();
+    startAimingPhase();
 });
 
 function startAimingPhase() {
@@ -969,8 +1077,11 @@ document.querySelectorAll('.shot-btn').forEach(btn => {
 function startPowerPhase() {
     gameState = 'POWER';
     powerContainer.style.display = 'flex';
+    updateBarMetrics();
     powerCursorPos = 0;
     powerDirection = 1;
+    lastPowerActiveCount = -1;
+    setPowerCursorPos(0);
     updatePowerSegmentsUI(0);
     showMessage('ЖМИ ЭКРАН НА СИЛУ!', '#f4e0c0');
 }
@@ -1113,6 +1224,9 @@ function finishShot() {
             return;
         }
 
+        if (targetLetters >= 5 && winFinishTime === null) {
+            winFinishTime = performance.now();
+        }
         const stepMs = 340;
         for (let i = 0; i < earned; i++) {
             const tId = setTimeout(() => {
@@ -1194,6 +1308,7 @@ function finishShot() {
         }
     } else if (shotOutcome === 'MISS_BALL') {
         ball.postPhysics = true;
+        ball.y = groundLevel - ball.size * 0.5 - 1;
         ball.vx = (Math.random() - 0.5) * 2.0;
         ball.vy = -4.0;
         ball.ay = 0.44;
@@ -1232,11 +1347,13 @@ function getYardRank(score) {
 function processGameOver(isWin) {
     clearRoundTimer();
     gameState = 'GAMEOVER';
+    sceneDirty = true;
     uiLayer.style.display = 'none';
     gameOverScreen.style.display = 'flex';
     endRank.innerText = getYardRank(respect);
     if (isWin) {
-        const timeTaken = Math.floor((performance.now() - gameStartTime) / 1000);
+        const endTs = winFinishTime !== null ? winFinishTime : performance.now();
+        const timeTaken = Math.max(0, Math.floor((endTs - gameStartTime) / 1000));
         endTitle.innerText = 'УСПЕЛИ ДО ТЕМНОТЫ!';
         endTitle.style.color = '#7ab468';
         endDesc.innerHTML = 'Вратарь стал КОЗЛОМ за ' + timeTaken + ' сек.<br>Твоя уважуха: ' + respect;
@@ -1259,6 +1376,20 @@ function drawMenuScene(currentTime) {
         return;
     }
 
+    const bFrame = assets.menu_babushkas_sheet.ready
+        ? stepTagLoopFrame(MENU_BABUSHKAS_META.tags.chat, currentTime)
+        : -1;
+    const hFrame = assets.menu_hero_sheet.ready
+        ? stepTagLoopFrame(MENU_HERO_META.tags.idle, currentTime)
+        : -1;
+
+    if (!sceneDirty && bFrame === lastMenuBabushkasFrame && hFrame === lastMenuHeroFrame) {
+        return;
+    }
+    sceneDirty = false;
+    lastMenuBabushkasFrame = bFrame;
+    lastMenuHeroFrame = hFrame;
+
     const img = assets.menu_bg.img;
     const isNative = img.width >= VIRTUAL_W;
     const scale = isNative ? 1 : GAME_SCALE;
@@ -1275,7 +1406,6 @@ function drawMenuScene(currentTime) {
     if (assets.menu_babushkas_sheet.ready) {
         const bfw = MENU_BABUSHKAS_META.frameWidth;
         const bfh = MENU_BABUSHKAS_META.frameHeight;
-        const bFrame = stepTagLoopFrame(MENU_BABUSHKAS_META.tags.chat, currentTime);
         const bx = VIRTUAL_W - bfw - 4; // 222
         const by = 616;
         drawPixelDitherShadow(bx + 172, by + bfh - 10, 152, 14, 1);
@@ -1286,7 +1416,6 @@ function drawMenuScene(currentTime) {
     if (assets.menu_hero_sheet.ready) {
         const hfw = MENU_HERO_META.frameWidth;
         const hfh = MENU_HERO_META.frameHeight;
-        const hFrame = stepTagLoopFrame(MENU_HERO_META.tags.idle, currentTime);
         const hx = 8;
         const hy = 438;
         drawPixelDitherShadow(hx + 94, hy + hfh - 10, 62, 12, 1);
@@ -1295,15 +1424,11 @@ function drawMenuScene(currentTime) {
 }
 
 function drawBackgroundCover(img, currentTime = 0) {
-    // 1:1 отрисовка 576x1024 фона двора (с поддержкой fallback 240x520 в 2x)
-    const isNative = img.width >= VIRTUAL_W;
-    const scale = isNative ? 1 : GAME_SCALE;
-    const drawW = img.width * scale;
-    const drawH = img.height * scale;
+    // 1:1 отрисовка 576x1024 фона двора
+    const drawW = img.width;
+    const drawH = img.height;
     const bgX = Math.round((VIRTUAL_W - drawW) * 0.5);
-    const drawY = isNative
-        ? Math.round((canvas.height - drawH) * 0.5)
-        : Math.max(canvas.height - drawH, Math.min(0, Math.round((goalBounds.bottomY - 12) - 246 * scale)));
+    const drawY = Math.round((canvas.height - drawH) * 0.5);
 
     if (bgX > 0) {
         ctx.fillStyle = '#2b2436';
@@ -1315,191 +1440,68 @@ function drawBackgroundCover(img, currentTime = 0) {
 
     const t = currentTime * 0.001;
 
-    if (isNative) {
-        ctx.save();
-        ctx.translate(bgX, drawY);
-
-        // 1. Прогрессия заката по буквам К-О-З-Ё-Л: мягко зажигаются реальные окна домов
-        const extraLit = [
-            { min: 1, x: 528, y: 218, w: 30, h: 24 },
-            { min: 2, x: 168, y: 332, w: 22, h: 26 },
-            { min: 2, x: 516, y: 288, w: 42, h: 28 },
-            { min: 3, x: 64,  y: 288, w: 18, h: 22 },
-            { min: 3, x: 242, y: 308, w: 22, h: 26 },
-            { min: 4, x: 516, y: 348, w: 38, h: 26 },
-            { min: 4, x: 96,  y: 348, w: 22, h: 24 }
-        ];
-        for (let i = 0; i < extraLit.length; i++) {
-            const w = extraLit[i];
-            if (kozelLetters >= w.min) {
-                ctx.fillStyle = 'rgba(244, 184, 112, 0.42)';
-                ctx.fillRect(w.x, w.y, w.w, w.h);
-            }
-        }
-
-        // Мерцающий ЭЛТ-телевизор в окне правого дома
-        const tvAlpha = 0.20 + 0.16 * Math.sin(t * 7.5) * Math.cos(t * 3.1);
-        ctx.fillStyle = 'rgba(140, 218, 255, ' + Math.max(0.08, tvAlpha).toFixed(2) + ')';
-        ctx.fillRect(528, 288, 28, 26);
-
-        // 2. Мигание фар ВАЗ-2109 при автосигнализации
-        if (currentTime < carAlarmBlinkUntil && Math.floor(currentTime / 180) % 2 === 0) {
-            ctx.fillStyle = 'rgba(255, 224, 132, 0.92)';
-            ctx.fillRect(259, 428, 8, 5);
-            ctx.fillRect(292, 427, 8, 5);
-        }
-
-        // 3. Мама зовёт из окна (lives === 1)
-        if (lives === 1 && gameState !== 'MENU' && gameState !== 'GAMEOVER') {
-            ctx.fillStyle = 'rgba(244, 188, 124, 0.55)';
-            ctx.fillRect(116, 264, 26, 22);
-            ctx.fillStyle = '#201824';
-            ctx.fillRect(126, 270, 6, 6);
-            ctx.fillRect(123, 276, 12, 10);
-            if (gameState === 'RECEPTION' || gameState === 'AIMING') {
-                ctx.fillStyle = '#201824';
-                ctx.fillRect(46, 232, 174, 24);
-                ctx.strokeStyle = '#e8a848';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(47, 233, 172, 22);
-                ctx.fillStyle = '#f4e0c0';
-                ctx.font = '10px "Press Start 2P", monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText('СЫНОК, ДОМОЙ!', 133, 249);
-            }
-        }
-
-        // 4. Сумеречное затемнение двора по буквам К-О-З-Ё-Л
-        const duskAlphas = [0, 0.05, 0.12, 0.20, 0.30, 0.38];
-        const duskA = duskAlphas[Math.min(5, kozelLetters)] || 0;
-        if (duskA > 0) {
-            ctx.fillStyle = 'rgba(22, 16, 44, ' + duskA.toFixed(2) + ')';
-            ctx.fillRect(0, 0, VIRTUAL_W, canvas.height);
-        }
-
-        ctx.restore();
-        return;
-    }
-
     ctx.save();
     ctx.translate(bgX, drawY);
-    if (scale !== 1) ctx.scale(scale, scale);
 
-    // 1. Облака и птицы (32x16)
-    if (assets.bg_anim_sheet.ready) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(img.width, 0);
-        ctx.lineTo(img.width, 44);
-        ctx.lineTo(186, 112);
-        ctx.lineTo(54, 112);
-        ctx.lineTo(0, 46);
-        ctx.closePath();
-        ctx.clip();
-
-        const fw = BG_ANIM_META.frameWidth;
-        const fh = BG_ANIM_META.frameHeight;
-        const cloudTracks = [
-            { frame: 0, speed: 3.2, y: 18, off: 20,  alpha: 0.45 },
-            { frame: 1, speed: 2.1, y: 42, off: 130, alpha: 0.36 }
-        ];
-        for (let i = 0; i < cloudTracks.length; i++) {
-            const c = cloudTracks[i];
-            const cx = ((c.off + t * c.speed) % (img.width + fw)) - fw;
-            ctx.globalAlpha = c.alpha;
-            ctx.drawImage(assets.bg_anim_sheet.img, c.frame * fw, 0, fw, fh, Math.round(cx), c.y, fw, fh);
-        }
-        ctx.globalAlpha = 1;
-
-        const birdFrame = 2 + (Math.floor(currentTime / 150) % 3);
-        const bx1 = ((t * 14 + 30) % 270) - 24;
-        const by1 = 36 + Math.sin(t * 2.2) * 3;
-        ctx.drawImage(assets.bg_anim_sheet.img, birdFrame * fw, 0, fw, fh, Math.round(bx1), Math.round(by1), fw, fh);
-        ctx.restore();
-    }
-
-    // 2. Прогрессия заката по буквам К-О-З-Ё-Л: зажигаются окна пятиэтажек!
+    // 1. Прогрессия заката по буквам К-О-З-Ё-Л: мягко зажигаются реальные окна домов
     const extraLit = [
-        { min: 1, x: 78,  y: 162, w: 9, h: 10 },
-        { min: 2, x: 150, y: 140, w: 9, h: 10 },
-        { min: 2, x: 60,  y: 184, w: 9, h: 10 },
-        { min: 3, x: 114, y: 206, w: 9, h: 10 },
-        { min: 3, x: 168, y: 162, w: 9, h: 10 },
-        { min: 4, x: 96,  y: 118, w: 9, h: 10 },
-        { min: 4, x: 132, y: 140, w: 9, h: 10 }
+        { min: 1, x: 528, y: 218, w: 30, h: 24 },
+        { min: 2, x: 168, y: 332, w: 22, h: 26 },
+        { min: 2, x: 516, y: 288, w: 42, h: 28 },
+        { min: 3, x: 64,  y: 288, w: 18, h: 22 },
+        { min: 3, x: 242, y: 308, w: 22, h: 26 },
+        { min: 4, x: 516, y: 348, w: 38, h: 26 },
+        { min: 4, x: 96,  y: 348, w: 22, h: 24 }
     ];
     for (let i = 0; i < extraLit.length; i++) {
         const w = extraLit[i];
         if (kozelLetters >= w.min) {
-            ctx.fillStyle = '#f1ad75';
+            ctx.fillStyle = 'rgba(244, 184, 112, 0.42)';
             ctx.fillRect(w.x, w.y, w.w, w.h);
-            ctx.fillStyle = '#b09e90';
-            ctx.fillRect(w.x + 4, w.y, 1, w.h);
-            ctx.fillRect(w.x, w.y + 4, w.w, 1);
         }
     }
 
-    // Мерцающий ЭЛТ-телевизор в одном из окон центрального дома
-    const tvAlpha = 0.25 + 0.22 * Math.sin(t * 7.5) * Math.cos(t * 3.1);
-    ctx.fillStyle = 'rgba(140, 218, 255, ' + Math.max(0.1, tvAlpha).toFixed(2) + ')';
-    ctx.fillRect(132, 162, 9, 10);
+    // Мерцающий ЭЛТ-телевизор в окне правого дома
+    const tvAlpha = 0.20 + 0.16 * Math.sin(t * 7.5) * Math.cos(t * 3.1);
+    ctx.fillStyle = 'rgba(140, 218, 255, ' + Math.max(0.08, tvAlpha).toFixed(2) + ')';
+    ctx.fillRect(528, 288, 28, 26);
 
-    // 3. Буква Ё (4+): включается дворовый фонарь у лавочки справа
-    if (kozelLetters >= 4) {
-        ctx.fillStyle = '#685270';
-        ctx.fillRect(232, 240, 2, 74);
-        ctx.fillRect(224, 240, 9, 2);
-        ctx.fillStyle = '#f4bc84';
-        ctx.fillRect(223, 242, 4, 2);
-        ctx.fillStyle = 'rgba(244, 188, 132, 0.22)';
-        ctx.fillRect(218, 244, 14, 18);
-    }
-
-    // 4. Мигание фар при срабатывании автосигнализации после сильного промаха
+    // 2. Мигание фар ВАЗ-2109 при автосигнализации
     if (currentTime < carAlarmBlinkUntil && Math.floor(currentTime / 180) % 2 === 0) {
-        ctx.fillStyle = '#f4bc84';
-        ctx.fillRect(10, 244, 3, 2);
-        ctx.fillStyle = '#c84438';
-        ctx.fillRect(34, 244, 3, 2);
+        ctx.fillStyle = 'rgba(255, 224, 132, 0.92)';
+        ctx.fillRect(259, 428, 8, 5);
+        ctx.fillRect(292, 427, 8, 5);
     }
 
-    // 5. Мама зовёт с балкона на последней жизни (lives === 1)
+    // 3. Мама зовёт из окна (lives === 1)
     if (lives === 1 && gameState !== 'MENU' && gameState !== 'GAMEOVER') {
-        // Силуэт мамы в верхнем окне центрального дома (x=78, y=140)
-        ctx.fillStyle = '#f1ad75';
-        ctx.fillRect(78, 140, 9, 10);
+        ctx.fillStyle = 'rgba(244, 188, 124, 0.55)';
+        ctx.fillRect(116, 264, 26, 22);
         ctx.fillStyle = '#201824';
-        ctx.fillRect(81, 143, 3, 3);
-        ctx.fillRect(80, 146, 5, 4);
-        // Пиксельная плашка-выноска над окном (временно или в начале приёма/удара)
+        ctx.fillRect(126, 270, 6, 6);
+        ctx.fillRect(123, 276, 12, 10);
         if (gameState === 'RECEPTION' || gameState === 'AIMING') {
             ctx.fillStyle = '#201824';
-            ctx.fillRect(54, 118, 88, 14);
+            ctx.fillRect(46, 232, 174, 24);
             ctx.strokeStyle = '#e8a848';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(54.5, 118.5, 87, 13);
+            ctx.lineWidth = 2;
+            ctx.strokeRect(47, 233, 172, 22);
             ctx.fillStyle = '#f4e0c0';
-            ctx.font = '5px "Press Start 2P", monospace';
+            ctx.font = '10px "Press Start 2P", monospace';
             ctx.textAlign = 'center';
-            ctx.fillText('СЫНОК, ДОМОЙ!', 98, 127);
+            ctx.fillText('СЫНОК, ДОМОЙ!', 133, 249);
         }
     }
 
-    // 6. Постепенное сумеречное затемнение двора по буквам К-О-З-Ё-Л
-    const duskAlphas = [0, 0.06, 0.14, 0.23, 0.34, 0.42];
+    ctx.restore();
+
+    // 4. Сумеречное затемнение двора по буквам К-О-З-Ё-Л (в координатах экрана без сдвига)
+    const duskAlphas = [0, 0.05, 0.12, 0.20, 0.30, 0.38];
     const duskA = duskAlphas[Math.min(5, kozelLetters)] || 0;
     if (duskA > 0) {
-        ctx.fillStyle = 'rgba(26, 20, 48, ' + duskA.toFixed(2) + ')';
-        ctx.fillRect(0, 0, VIRTUAL_W, img.height);
+        ctx.fillStyle = 'rgba(22, 16, 44, ' + duskA.toFixed(2) + ')';
+        ctx.fillRect(0, 0, VIRTUAL_W, canvas.height);
     }
-
-    // Блик на луже слева
-    const glint = Math.round(Math.sin(t * 2.2) * 3);
-    ctx.fillStyle = 'rgba(244, 192, 138, 0.55)';
-    ctx.fillRect(40 + glint, 422, 8, 1);
-
-    ctx.restore();
 }
 
 function drawFeet(currentTime) {
@@ -1552,6 +1554,8 @@ function drawPortrait(currentTime) {
         t -= durs[i];
     }
     const frameIdx = tag.from + offset;
+    if (frameIdx === lastPortraitFrameIdx) return;
+    lastPortraitFrameIdx = frameIdx;
     const fw = PORTRAIT_META.frameWidth;
     const fh = PORTRAIT_META.frameHeight;
     portraitCtx.clearRect(0, 0, portraitCanvas.width, portraitCanvas.height);
@@ -1562,36 +1566,62 @@ function drawPortrait(currentTime) {
     );
 }
 
-function drawPixelDitherShadow(cx, cy, rx, ry, scaleFactor = 1) {
-    const step = GAME_SCALE;
-    const effRx = Math.max(6, Math.round(rx * scaleFactor));
-    const effRy = Math.max(4, Math.round(ry * scaleFactor));
-    const x0 = Math.round((cx - effRx) / step) * step;
-    const x1 = Math.round((cx + effRx) / step) * step;
-    const y0 = Math.round((cy - effRy) / step) * step;
-    const y1 = Math.round((cy + effRy) / step) * step;
+// Кэш пиксельных теней в offscreen canvas (вместо сотен/тысяч fillRect каждый кадр)
+const shadowStampCache = new Map();
+const MAX_SHADOW_CACHE = 48;
 
-    ctx.save();
-    ctx.fillStyle = '#000000';
-    for (let py = y0; py <= y1; py += step) {
-        const ny = (py - cy) / effRy;
-        for (let px = x0; px <= x1; px += step) {
-            const nx = (px - cx) / effRx;
+function getShadowStamp(effRx, effRy) {
+    const step = GAME_SCALE;
+    const rx = Math.max(step * 2, Math.round(effRx / step) * step);
+    const ry = Math.max(step * 2, Math.round(effRy / step) * step);
+    const key = rx + 'x' + ry;
+    const cached = shadowStampCache.get(key);
+    if (cached) return cached;
+
+    if (shadowStampCache.size >= MAX_SHADOW_CACHE) {
+        const oldestKey = shadowStampCache.keys().next().value;
+        shadowStampCache.delete(oldestKey);
+    }
+
+    const pad = step;
+    const w = (rx + pad) * 2;
+    const h = (ry + pad) * 2;
+    const off = document.createElement('canvas');
+    off.width = w;
+    off.height = h;
+    const octx = off.getContext('2d');
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+
+    octx.fillStyle = '#000000';
+    for (let py = 0; py < h; py += step) {
+        const ny = (py + step * 0.5 - cy) / ry;
+        for (let px = 0; px < w; px += step) {
+            const nx = (px + step * 0.5 - cx) / rx;
             const d2 = nx * nx + ny * ny;
             if (d2 > 1.0) continue;
             const gx = px / step;
             const gy = py / step;
-            const h = ((gx * 73856093) ^ (gy * 19349663)) & 15;
+            const hash = ((gx * 73856093) ^ (gy * 19349663)) & 15;
             if (d2 <= 0.56) {
-                ctx.globalAlpha = 0.42;
-                ctx.fillRect(px, py, step, step);
-            } else if (d2 <= 0.80 || h < 9) {
-                ctx.globalAlpha = 0.22;
-                ctx.fillRect(px, py, step, step);
+                octx.globalAlpha = 0.42;
+                octx.fillRect(px, py, step, step);
+            } else if (d2 <= 0.80 || hash < 9) {
+                octx.globalAlpha = 0.22;
+                octx.fillRect(px, py, step, step);
             }
         }
     }
-    ctx.restore();
+
+    shadowStampCache.set(key, off);
+    return off;
+}
+
+function drawPixelDitherShadow(cx, cy, rx, ry, scaleFactor = 1) {
+    const effRx = Math.max(6, Math.round(rx * scaleFactor));
+    const effRy = Math.max(4, Math.round(ry * scaleFactor));
+    const stamp = getShadowStamp(effRx, effRy);
+    ctx.drawImage(stamp, Math.round(cx - stamp.width * 0.5), Math.round(cy - stamp.height * 0.5));
 }
 
 function stepTagLoopFrame(tag, elapsedMs) {
@@ -1620,10 +1650,13 @@ function gameLoop(currentTime) {
     }
 
     if (gameState === 'GAMEOVER') {
-        if (assets.bg.ready) drawBackgroundCover(assets.bg.img, currentTime);
-        else {
-            ctx.fillStyle = '#201824';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (sceneDirty || currentTime < carAlarmBlinkUntil) {
+            sceneDirty = false;
+            if (assets.bg.ready) drawBackgroundCover(assets.bg.img, currentTime);
+            else {
+                ctx.fillStyle = '#201824';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
         }
         requestAnimationFrame(gameLoop);
         return;
@@ -1644,9 +1677,6 @@ function gameLoop(currentTime) {
         screenShake = Math.max(0, screenShake - dt * 25);
     }
 
-    footKickLeft = Math.max(0, footKickLeft - dt * 100);
-    footKickRight = Math.max(0, footKickRight - dt * 100);
-
     const recovery = Math.min(1, 0.16 * simScale);
     ball.scaleX += (1 - ball.scaleX) * recovery;
     ball.scaleY += (1 - ball.scaleY) * recovery;
@@ -1656,7 +1686,7 @@ function gameLoop(currentTime) {
         ctx.translate(shakeOffsetX, shakeOffsetY);
     }
 
-    // 1. Фон двора (240x520, строго 1:1)
+    // 1. Фон двора (576x1024, 1:1)
     if (assets.bg.ready) {
         drawBackgroundCover(assets.bg.img, currentTime);
     } else {
@@ -1664,7 +1694,7 @@ function gameLoop(currentTime) {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
-    // 2. Ворота (120x74, строго 1:1)
+    // 2. Ворота (340x226, 1:1)
     if (assets.goals.ready) {
         ctx.drawImage(assets.goals.img, goalBounds.x, goalBounds.y, goalBounds.width, goalBounds.height);
     } else {
@@ -1674,7 +1704,6 @@ function gameLoop(currentTime) {
     }
 
     // 3. Вратарь HD (240x164, 1:1)
-    const prevGkX = gkX;
     if (gameState !== 'SHOT_ANIMATION' && gameState !== 'RESULT') {
         const center = goalBounds.x + (goalBounds.width - gkWidth) * 0.5;
         const range = Math.max(16, (goalBounds.width - gkWidth - 44) * 0.5);
@@ -1682,7 +1711,6 @@ function gameLoop(currentTime) {
     } else if (gameState === 'SHOT_ANIMATION') {
         gkX = gkAnimStartX + (gkAnimEndX - gkAnimStartX) * Math.min(animProgress * 1.5, 1);
     }
-    gkVelocityX = gkX - prevGkX;
 
     const activeTagName = (gameState === 'SHOT_ANIMATION' || gameState === 'RESULT') ? gkAnimTag : 'idle';
     const activeTag = GK_SHEET_META.tags[activeTagName] || GK_SHEET_META.tags.idle;
@@ -1772,18 +1800,20 @@ function gameLoop(currentTime) {
         ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
     }
 
-    for (let i = impactRings.length - 1; i >= 0; i--) {
-        const r = impactRings[i];
-        r.r += (r.maxR - r.r) * Math.min(1, 0.24 * frameScale) + 0.8 * frameScale;
-        r.alpha -= dt * 3.0;
-        if (r.alpha <= 0) { impactRings.splice(i, 1); continue; }
+    if (impactRings.length > 0) {
         ctx.save();
-        ctx.strokeStyle = r.color;
-        ctx.globalAlpha = Math.max(0, r.alpha);
         ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(Math.round(r.x), Math.round(r.y), Math.round(r.r), Math.round(r.r * 0.45), 0, 0, Math.PI * 2);
-        ctx.stroke();
+        for (let i = impactRings.length - 1; i >= 0; i--) {
+            const r = impactRings[i];
+            r.r += (r.maxR - r.r) * Math.min(1, 0.24 * frameScale) + 0.8 * frameScale;
+            r.alpha -= dt * 3.0;
+            if (r.alpha <= 0) { impactRings.splice(i, 1); continue; }
+            ctx.strokeStyle = r.color;
+            ctx.globalAlpha = Math.max(0, r.alpha);
+            ctx.beginPath();
+            ctx.ellipse(Math.round(r.x), Math.round(r.y), Math.round(r.r), Math.round(r.r * 0.45), 0, 0, Math.PI * 2);
+            ctx.stroke();
+        }
         ctx.restore();
     }
 
@@ -1803,11 +1833,19 @@ function gameLoop(currentTime) {
         cursor.pos += cursor.speed * cursor.direction * simScale;
         if (cursor.pos >= 100) { cursor.pos = 100; cursor.direction = -1; }
         else if (cursor.pos <= 0) { cursor.pos = 0; cursor.direction = 1; }
-        uiCursor.style.left = cursor.pos + '%';
+        setTimingCursorPos(cursor.pos);
 
         timeLeft -= simDt;
-        uiTimer.innerText = Math.max(0, timeLeft).toFixed(1) + 's';
-        uiTimer.style.color = timeLeft <= 3 ? '#c84438' : '#e8a848';
+        const nextTimerText = Math.max(0, timeLeft).toFixed(1) + 's';
+        if (nextTimerText !== lastTimerText) {
+            lastTimerText = nextTimerText;
+            uiTimer.textContent = nextTimerText;
+        }
+        const nextTimerColor = timeLeft <= 3 ? '#c84438' : '#e8a848';
+        if (nextTimerColor !== lastTimerColor) {
+            lastTimerColor = nextTimerColor;
+            uiTimer.style.color = nextTimerColor;
+        }
         if (timeLeft <= 0) {
             playSound('miss');
             loseLife('ЗЕВНУЛ ПАС — ВРЕМЯ ВЫШЛО!');
@@ -1817,9 +1855,10 @@ function gameLoop(currentTime) {
     if (gameState === 'JUGGLING') {
         updateFootCooldownUI(performance.now());
 
+        const prevVy = ball.vy;
         ball.vy += ball.ay * simScale;
         ball.x += ball.vx * simScale;
-        ball.y += ball.vy * simScale;
+        ball.y += (prevVy + ball.vy) * 0.5 * simScale;
         ball.rotation += ball.vx * 0.045 * simScale;
         ball.spinPhase = (ball.spinPhase + Math.abs(ball.spinSpeed) * simScale + BALL_SHEET_META.frameCount) % BALL_SHEET_META.frameCount;
 
@@ -1906,7 +1945,7 @@ function gameLoop(currentTime) {
         powerCursorPos += 2.5 * powerDirection * frameScale;
         if (powerCursorPos >= 100) { powerCursorPos = 100; powerDirection = -1; }
         else if (powerCursorPos <= 0) { powerCursorPos = 0; powerDirection = 1; }
-        powerCursor.style.top = (100 - powerCursorPos) + '%';
+        setPowerCursorPos(powerCursorPos);
         updatePowerSegmentsUI(powerCursorPos);
     }
 
@@ -1917,10 +1956,12 @@ function gameLoop(currentTime) {
 
         if (shotOutcome === 'MISS_BALL') {
             animProgress = Math.min(1, animProgress + 0.045 * simScale);
+            const prevVy = ball.vy;
             ball.vy += ball.ay * simScale;
-            ball.y += ball.vy * simScale;
-            if (ball.y >= groundLevel) {
-                ball.y = groundLevel;
+            ball.y += (prevVy + ball.vy) * 0.5 * simScale;
+            const missFloorY = groundLevel - ball.size * 0.5;
+            if (ball.y >= missFloorY) {
+                ball.y = missFloorY;
                 finishShot();
             }
         } else {
@@ -1951,9 +1992,10 @@ function gameLoop(currentTime) {
         const floorY = shotOutcome === 'MISS_BALL'
             ? groundLevel - ball.size * 0.5
             : (goalBounds.bottomY - 12 - ball.size * 0.4);
+        const prevVy = ball.vy;
         ball.vy += ball.ay * simScale;
         ball.x += ball.vx * simScale;
-        ball.y += ball.vy * simScale;
+        ball.y += (prevVy + ball.vy) * 0.5 * simScale;
         ball.rotation += ball.vx * 0.06 * simScale;
         ball.spinPhase = (ball.spinPhase + Math.abs(ball.spinSpeed) * simScale) % BALL_SHEET_META.frameCount;
 
@@ -1961,12 +2003,13 @@ function gameLoop(currentTime) {
             ball.y = floorY;
             if (Math.abs(ball.vy) > 0.6) {
                 ball.vy *= -0.52;
-                ball.vx *= 0.78;
+                ball.vx *= Math.pow(0.78, simScale);
                 ball.scaleX = 1.22; ball.scaleY = 0.80;
             } else {
                 ball.vy = 0;
-                ball.vx *= 0.85;
-                ball.spinSpeed *= 0.85;
+                const friction = Math.pow(0.85, simScale);
+                ball.vx *= friction;
+                ball.spinSpeed *= friction;
             }
         }
     }
@@ -1976,13 +2019,11 @@ function gameLoop(currentTime) {
         const tr = ballTrail[i];
         tr.alpha -= dt * 2.4;
         if (tr.alpha <= 0) { ballTrail.splice(i, 1); continue; }
-        ctx.save();
         ctx.fillStyle = 'rgba(244, 192, 138, ' + (tr.alpha * 0.4).toFixed(2) + ')';
         ctx.fillRect(Math.round(tr.x - tr.size * 0.5), Math.round(tr.y - tr.size * 0.5), Math.round(tr.size), Math.round(tr.size));
-        ctx.restore();
     }
 
-    // Отрисовка мяча (36x36, строго 1:1 при 16px радиусе в игре!)
+    // Отрисовка мяча (36x36 в 2x при радиусе 32px)
     const juggleBoost = (gameState === 'JUGGLING') ? (1 + Math.max(0, -ball.vy) * 0.015) : 1;
     const renderRadius = ball.size * juggleBoost;
 
